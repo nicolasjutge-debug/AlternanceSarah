@@ -28,3 +28,8 @@ Le scan ne tourne pas dans ton navigateur : c'est GitHub qui le lance chaque jou
 - Si toutes les sources échouent, l'ancien fichier est gardé et l'erreur s'affiche dans l'appli.
 - GitHub peut désactiver les workflows planifiés d'un dépôt resté inactif longtemps : si le scan s'arrête, réactive-le dans l'onglet Actions.
 - Tes pistes et statuts restent dans ton navigateur ; seul `offres.json` (offres publiques) est dans le dépôt.
+
+## Synchro entre appareils (fichier JSON)
+- **Exporter (synchro)** crée `radar-ibode-sync.json` : pistes, statuts, dates d'envoi et relances, suppressions, modèle de mail, « max / mail », offres vues ou masquées. La clé API n'y figure jamais. Sur téléphone, le menu de partage s'ouvre : enregistre le fichier dans Fichiers (iCloud Drive) ou envoie-le.
+- **Importer (synchro)** fusionne sans rien écraser : pour chaque piste, la version la plus récente gagne ; les suppressions se propagent ; le modèle de mail suit la modification la plus récente. Les anciens fichiers de sauvegarde restent lisibles.
+- Marche à suivre : exporter sur l'appareil où tu as modifié, importer sur l'autre, dans les deux sens quand les deux ont bougé.

@@ -213,8 +213,8 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <button id="undo" type="button">Annuler</button>
 <button id="bccGo" type="button">✉ Écrire en Cci</button>
 <button id="bccCopy" type="button">Copier les adresses</button>
-<button id="exp" type="button">Exporter</button>
-<button id="impb" type="button">Importer</button>
+<button id="exp" type="button">Exporter (synchro)</button>
+<button id="impb" type="button">Importer (synchro)</button>
 <input id="imp" type="file" accept=".json,application/json" hidden>
 </div>
 <div id="msg" role="status"></div>
@@ -287,6 +287,7 @@ const e=s.items.find(i=>i.id==='e1');if(e&&/^Session 2026-27/.test(e.note||'')){
 SEED.forEach(x=>{if(x.c){const it=s.items.find(i=>i.id===x.id);if(it&&!it.c)it.c=x.c}});
 s.mail=s.mail||{subj:MAIL0.subj,body:MAIL0.body};
 s.scan=s.scan||{url:'',seen:[],hide:[]};
+s.del=s.del||{};
 return s};
 let S=load();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){flash('Sauvegarde locale impossible : exporte un fichier de secours.')}};
@@ -321,16 +322,27 @@ $('#q').oninput=draw;$('#ft').onchange=draw;
 $('#grid').onchange=e=>{const f=e.target.dataset.f,id=e.target.closest('.card')?.dataset.id;if(!f||!id)return;
 mut(()=>{const it=S.items.find(x=>x.id===id),was=SENT.includes(it.st);it[f]=e.target.value;it.m=Date.now();if(f==='st'){it.d=today();if(e.target.value==='env'&&!was){it.sd=today();it.rl=0}else if(e.target.value==='rel'&&!it.sd){it.sd=it.d;it.rl=0}}})};
 $('#grid').onclick=e=>{if(!e.target.matches('[data-del]'))return;const id=e.target.closest('.card').dataset.id,it=S.items.find(x=>x.id===id);
-if(confirm('Supprimer « '+it.n+' » ? Le bouton Annuler permet de la récupérer.'))mut(()=>{S.items=S.items.filter(x=>x.id!==id)})};
+if(confirm('Supprimer « '+it.n+' » ? Le bouton Annuler permet de la récupérer.'))mut(()=>{S.del[id]=Date.now();S.items=S.items.filter(x=>x.id!==id)})};
 $('#addBtn').onclick=()=>{const n=$('#an').value.trim();if(!n)return flash('Indique au moins un nom.');
 if(S.items.some(x=>x.n.toLowerCase()===n.toLowerCase()))return flash('« '+n+' » est déjà dans le suivi.');
 mut(()=>S.items.push({id:'u'+Date.now(),t:$('#at').value,n,v:$('#av').value.trim(),u:okUrl($('#au').value.trim()),st:'rep',d:'',c:$('#ac').value.trim(),note:$('#ano').value.trim(),m:Date.now()}));
 ['#an','#av','#au','#ac','#ano'].forEach(s=>$(s).value='');flash('Piste ajoutée.')};
-$('#undo').onclick=()=>{const h=S.hist.pop();if(!h)return;S.items=JSON.parse(h);save();draw();flash('Dernière modification annulée.')};
-$('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({v:1,items:S.items},null,1)],{type:'application/json'}));a.download='radar-ibode-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);flash('Sauvegarde exportée.')};
+$('#undo').onclick=()=>{const h=S.hist.pop();if(!h)return;S.items=JSON.parse(h);S.items.forEach(i=>delete S.del[i.id]);save();draw();flash('Dernière modification annulée.')};
+function buildExport(){return{v:2,at:new Date().toISOString(),items:S.items,seen:S.seen,del:S.del,mail:S.mail,maxBcc:S.maxBcc||15,cfgAt:S.cfgAt||0,scan:{seen:S.scan.seen,hide:S.scan.hide}}}
+function applyImport(p){const L=p&&p.items;if(!Array.isArray(L))throw 0;
+const u=(a,b)=>[...new Set([...(a||[]),...(b||[])])];
+mut(()=>{
+const dl=p.del||{};Object.keys(dl).forEach(k=>{if(!(S.del[k]>=dl[k]))S.del[k]=dl[k]});
+L.forEach(x=>{if(S.del[x.id]&&S.del[x.id]>(x.m||0))return;const o=S.items.find(y=>y.id===x.id);if(!o)S.items.push(x);else if((x.m||0)>(o.m||0))Object.assign(o,x)});
+S.items=S.items.filter(i=>!(S.del[i.id]&&S.del[i.id]>(i.m||0)));
+S.seen=u(S.seen,p.seen);S.scan.seen=u(S.scan.seen,p.scan&&p.scan.seen);S.scan.hide=u(S.scan.hide,p.scan&&p.scan.hide);
+if((p.cfgAt||0)>(S.cfgAt||0)&&p.mail){S.mail={...p.mail};if(p.maxBcc)S.maxBcc=p.maxBcc;S.cfgAt=p.cfgAt}});
+$('#mSub').value=S.mail.subj;$('#mBody').value=S.mail.body;$('#mPre').checked=!!S.mail.pre;return L.length}
+$('#exp').onclick=async()=>{const blob=new Blob([JSON.stringify(buildExport(),null,1)],{type:'application/json'}),f=new File([blob],'radar-ibode-sync.json',{type:'application/json'});
+try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Radar IBODE – synchro'});flash('Fichier de synchro partagé : enregistre-le dans Fichiers ou envoie-le à l’autre appareil.');return}}catch(e){if(e&&e.name==='AbortError')return}
+const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);flash('Fichier de synchro exporté : importe-le sur l’autre appareil.')};
 $('#impb').onclick=()=>$('#imp').click();
-$('#imp').onchange=async e=>{try{const L=JSON.parse(await e.target.files[0].text()).items;if(!Array.isArray(L))throw 0;
-mut(()=>L.forEach(x=>{const o=S.items.find(y=>y.id===x.id);if(!o)S.items.push(x);else if((x.m||0)>(o.m||0))Object.assign(o,x)}));flash('Import fusionné : '+L.length+' pistes lues, rien n’a été écrasé sauf si l’import est plus récent.')}catch(err){flash('Fichier non reconnu.')}e.target.value=''};
+$('#imp').onchange=async e=>{try{const n=applyImport(JSON.parse(await e.target.files[0].text()));flash('Synchro fusionnée : '+n+' pistes lues. Rien n’est écrasé sauf si le fichier est plus récent ; le modèle de mail suit le plus récent.')}catch(err){flash('Fichier non reconnu.')}e.target.value=''};
 $('#at').innerHTML=Object.entries(TY).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');
 $('#ft').innerHTML='<option value="">Tous les types</option>'+$('#at').innerHTML;
 const j=Math.ceil((new Date('2027-09-01')-new Date())/864e5);
@@ -409,15 +421,15 @@ if(!sc().seen.includes(id))sc().seen.push(id);save();drawScan();flash('Ajoutée 
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 $('#mSub').value=S.mail.subj;$('#mBody').value=S.mail.body;
 $('#mPre').checked=!!S.mail.pre;
-$('#mPre').onchange=e=>{S.mail.pre=e.target.checked;save();draw();flash(S.mail.pre?'Les liens e-mail ouvrent un message prérempli.':'Les liens e-mail ouvrent un message vide.')};
+$('#mPre').onchange=e=>{S.mail.pre=e.target.checked;S.cfgAt=Date.now();save();draw();flash(S.mail.pre?'Les liens e-mail ouvrent un message prérempli.':'Les liens e-mail ouvrent un message vide.')};
 const mails=()=>[...new Set(VIS.filter(i=>i.st!=='ko').flatMap(i=>String(i.c||'').match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g)||[]).map(m=>m.toLowerCase()))];
 $('#bccGo').onclick=()=>{const m=mails();if(!m.length)return flash('Aucune adresse dans les pistes affichées.');
 flash('Message en copie cachée vers '+m.length+' adresse'+(m.length>1?'s':'')+' (pistes affichées, hors « Sans suite »).');
 location.href='mailto:?bcc='+m.join(',')+'&subject='+encodeURIComponent(S.mail.subj)+'&body='+encodeURIComponent(S.mail.body.replace(/\r?\n/g,'\r\n'))};
 $('#bccCopy').onclick=async()=>{const m=mails();if(!m.length)return flash('Aucune adresse dans les pistes affichées.');
 try{await navigator.clipboard.writeText(m.join(', '));flash(m.length+' adresse(s) copiée(s).')}catch(e){flash('Copie impossible : '+m.join(', '))}};
-$('#mSave').onclick=()=>{S.mail={subj:$('#mSub').value.trim(),body:$('#mBody').value,pre:!!S.mail.pre};save();draw();flash('Modèle enregistré.')};
-$('#mReset').onclick=()=>{if(!confirm('Rétablir le modèle d’origine ?'))return;S.mail={subj:MAIL0.subj,body:MAIL0.body,pre:!!S.mail.pre};$('#mSub').value=S.mail.subj;$('#mBody').value=S.mail.body;save();draw();flash('Modèle d’origine rétabli.')};
+$('#mSave').onclick=()=>{S.mail={subj:$('#mSub').value.trim(),body:$('#mBody').value,pre:!!S.mail.pre};S.cfgAt=Date.now();save();draw();flash('Modèle enregistré.')};
+$('#mReset').onclick=()=>{if(!confirm('Rétablir le modèle d’origine ?'))return;S.mail={subj:MAIL0.subj,body:MAIL0.body,pre:!!S.mail.pre};S.cfgAt=Date.now();$('#mSub').value=S.mail.subj;$('#mBody').value=S.mail.body;save();draw();flash('Modèle d’origine rétabli.')};
 $('#mCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#mBody').value);flash('Message copié.')}catch(e){$('#mBody').select();flash('Copie impossible : le texte est sélectionné, copie-le à la main.')}};
 const OFF=[10,25,40];
 const addD=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
@@ -452,7 +464,7 @@ $('#mx').value=S.maxBcc||15}
 const show=v=>{$('#vR').hidden=v!=='R';$('#vS').hidden=v!=='S';document.querySelectorAll('.tabs [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))};
 document.querySelectorAll('.tabs [data-v]').forEach(b=>b.onclick=()=>show(b.dataset.v));
 $('#bell').onclick=()=>show('S');
-$('#mx').onchange=e=>{S.maxBcc=Math.min(50,Math.max(1,+e.target.value||15));save();drawS()};
+$('#mx').onchange=e=>{S.maxBcc=Math.min(50,Math.max(1,+e.target.value||15));S.cfgAt=Date.now();save();drawS()};
 $('#bcc').onclick=e=>{const p=e.target.dataset.prep,o=e.target.dataset.ok;
 if(p!=null){const r=BROWS[p],m=[...new Set(r.L.flatMap(emails))];const s=r.type==='c'?S.mail.subj:MR.subj,b=r.type==='c'?S.mail.body:MR.body(r.k);
 flash('Message en copie cachée vers '+m.length+' adresse(s). Après l’envoi, clique sur « Envoyé ».');
