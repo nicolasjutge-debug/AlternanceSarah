@@ -1,0 +1,16 @@
+{
+  "name": "Radar alternance IBODE",
+  "short_name": "Radar IBODE",
+  "description": "Suivi des pistes et scan des offres d'alternance IBODE partout en France.",
+  "lang": "fr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f1f5f4",
+  "theme_color": "#0d5c63",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
