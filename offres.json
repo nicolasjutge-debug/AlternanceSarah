@@ -1,0 +1,104 @@
+{
+ "scanned_at": "2026-12-09T11:21:25Z",
+ "by": "Claude (recherche web)",
+ "jobs": [
+  {
+   "id": "cl-ghrmsa-apprenti-ibode",
+   "kind": "offre",
+   "title": "Apprenti(e) infirmier(e) de bloc opératoire DE (H/F) · 18 à 29 ans",
+   "company": "GHR Mulhouse Sud-Alsace",
+   "city": "Mulhouse (hôpital Émile Muller)",
+   "url": "https://www.jobleads.com/fr/job/apprenti-e-infirmier-e-de-bloc-operatoire-diplome-e-d-etat-h-f--mulhouse--efa62d43dd79c5cf0d03e5ee7fb33a1ac",
+   "published": "",
+   "start": "",
+   "source": "JobLeads / Indeed · date de publication non indiquée",
+   "pinned": true
+  },
+  {
+   "id": "cl-hfb-4399621",
+   "kind": "offre",
+   "title": "Alternant infirmier de bloc opératoire (IBO/IBODE) 24 mois",
+   "company": "Hôpital Franco-Britannique",
+   "city": "Levallois-Perret (92)",
+   "url": "https://www.staffsante.fr/offres-emploi-de-ibode/4399621-hopital-franco-britannique-alternant-infirmier-de-bloc-operatoire-ibo-ibode-24-mois-al-h-f-hauts-de-seine",
+   "published": "2026-07-18",
+   "start": "",
+   "source": "Staffsanté · offre de juillet 2026, peut être expirée",
+   "pinned": true
+  }
+ ],
+ "recruiters": [
+  {
+   "id": "cl-cfa-univ-rennes",
+   "kind": "recruteur",
+   "title": "Apprentissage IBODE · rentrée 6 sept. 2027 · candidatures jusqu’au 5 avril 2027 (dossier avec contrat ou démarches)",
+   "company": "CFA de l’Université de Rennes · service formation continue et alternance (Pôle Santé)",
+   "city": "Rennes · 02 23 23 53 15 · sfcm@univ-rennes.fr",
+   "url": "https://formations.univ-rennes.fr/parcours/diplome-detat-dinfirmier-de-bloc-operatoire-ibode",
+   "published": "",
+   "start": "2027-09-06",
+   "source": "Site de l’Université de Rennes",
+   "pinned": true
+  },
+  {
+   "id": "cl-pfps-rennes",
+   "kind": "recruteur",
+   "title": "École IBODE · inscriptions du 10 déc. 2026 au 5 avril 2027 · apprentissage pour les moins de 30 ans",
+   "company": "PFPS · école IBODE du CHU de Rennes",
+   "city": "Rennes",
+   "url": "https://pfps-churennes.bzh/formation/formation-initiale/ibode/",
+   "published": "",
+   "start": "2027-09-01",
+   "source": "Site de la PFPS du CHU de Rennes",
+   "pinned": true
+  },
+  {
+   "id": "cl-chba-vannes",
+   "kind": "recruteur",
+   "title": "A déjà recruté un apprenti IBODE (CDD 2 ans, offre close en 2024) : à recontacter pour 2027",
+   "company": "Centre hospitalier Bretagne Atlantique (CHBA)",
+   "city": "Vannes",
+   "url": "https://choisirleservicepublic.gouv.fr/offre-emploi/devenir-ibode-par-apprentissage-hf-reference-2024-1463746/",
+   "published": "",
+   "start": "",
+   "source": "Choisir le service public",
+   "pinned": true
+  },
+  {
+   "id": "cl-tours-eibode",
+   "kind": "recruteur",
+   "title": "IBODE accessible en apprentissage · 2 ans",
+   "company": "École d’infirmiers de bloc opératoire du CHRU de Tours",
+   "city": "Tours",
+   "url": "https://www.chu-tours.fr/ecoles-du-chru-de-tours/infirmier-bloc-operatoire/",
+   "published": "",
+   "start": "",
+   "source": "Site du CHRU de Tours",
+   "pinned": true
+  },
+  {
+   "id": "cl-caen-ibode",
+   "kind": "recruteur",
+   "title": "Formation IBODE, apprentissage possible · inscriptions du 25 janv. au 5 avril 2027",
+   "company": "CHU Caen Normandie · campus paramédical, filière IBODE",
+   "city": "Caen",
+   "url": "https://www.chu-caen.fr/institut/filiere-ibode/",
+   "published": "",
+   "start": "",
+   "source": "Site du CHU de Caen",
+   "pinned": true
+  },
+  {
+   "id": "cl-montpellier-cfa",
+   "kind": "recruteur",
+   "title": "IBODE en alternance · prochaine rentrée septembre 2027 · moins de 30 ans",
+   "company": "CFA Sanitaire & Social · IFMS du CH de Montpellier",
+   "city": "Montpellier",
+   "url": "https://www.cfa-sanitaire-social.com/formations/infirmiere-de-bloc-operatoire/",
+   "published": "",
+   "start": "2027-09-01",
+   "source": "Site du CFA Sanitaire & Social",
+   "pinned": true
+  }
+ ]
+}
