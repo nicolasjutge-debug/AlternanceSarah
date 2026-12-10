@@ -135,7 +135,7 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <div class="bar">
 <input id="scanKey" type="password" autocomplete="off" placeholder="Clé API (stockée sur cet appareil)" aria-label="Clé API La bonne alternance">
 <input id="groqKey" type="password" autocomplete="off" placeholder="Clé Groq (gsk_…) : recherche web" aria-label="Clé Groq">
-<input id="groqModel" autocomplete="off" placeholder="Modèle Groq (vide = groq/compound)" aria-label="Modèle Groq">
+<input id="groqModel" autocomplete="off" placeholder="Modèle Groq (vide = openai/gpt-oss-20b)" aria-label="Modèle Groq">
 <input id="scanUrl" type="url" placeholder="Option : adresse de offres.json (scan quotidien)" aria-label="Adresse du fichier d’offres">
 <select id="scanZone" aria-label="Zone de recherche"><option value="fr">France entière</option><option value="rennes">Autour de Rennes (60 km)</option></select>
 <button id="scanSave" type="button">Enregistrer</button>
@@ -499,6 +499,7 @@ async function scanFile(u){const r=await fetch(u+(u.includes('?')?'&':'?')+'t='+
 const DAY=864e5;
 const normK=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const hsh=s=>{let x=5381;for(const c of s)x=((x*33)^c.charCodeAt(0))>>>0;return x.toString(36)};
+const NETERR=m=>/^(Failed to fetch|Load failed|NetworkError)/i.test(String(m||''));
 const QG=[
 'offres d’apprentissage ou d’alternance infirmier de bloc opératoire (IBODE) en Bretagne pour la rentrée de septembre 2027',
 'offres d’apprentissage ou d’alternance IBODE sur Hellowork, France Travail, Indeed ou LinkedIn en France, rentrée 2027',
@@ -507,16 +508,19 @@ const QG=[
 'annonces Hublo ou plateformes de recrutement santé proposant un contrat d’apprentissage infirmier de bloc opératoire',
 'CFA et écoles IBODE qui cherchent ou relaient des employeurs pour un contrat d’apprentissage IBODE'];
 const PG=q=>`Date du jour : ${today()}.\nRecherche sur le web : ${q}.\nNe retiens que des annonces actuelles et réelles que tu as trouvées, avec leur lien direct (https). N'invente rien.\nRéponds uniquement par un tableau JSON, sans texte autour, de la forme :\n[{"title":"…","company":"…","city":"…","url":"https://…","published":"AAAA-MM-JJ ou vide","source":"site où tu l'as vue"}]\nSi tu ne trouves rien, réponds [].`;
-async function groqQ(q){const key=sc().gkey,model=sc().gmodel||'groq/compound';
-for(let t=1;t<=3;t++){const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,temperature:0,messages:[{role:'user',content:PG(q)}]})});
-if(r.status===429||r.status>=500){if(t<3){$('#scanInfo').textContent='Groq demande d’attendre (limite atteinte)… nouvel essai dans '+t*12+' s';await new Promise(z=>setTimeout(z,t*12000));continue}throw new Error('Groq : quota atteint (429)')}
-if(!r.ok)throw new Error('Groq HTTP '+r.status+(r.status===401?' (clé refusée)':r.status===404||r.status===400?' (modèle refusé : change « Modèle Groq »)':''));
-const m=(gp(await r.json(),'choices.0.message.content')||'').match(/\[[\s\S]*\]/);if(!m)return[];try{const a=JSON.parse(m[0]);return Array.isArray(a)?a:[]}catch{return[]}}
+const GM_DEF='openai/gpt-oss-20b',GM_ALT='openai/gpt-oss-120b',LIGHT=' Une seule recherche, sans ouvrir de page.';
+const GMODEL=()=>{const m=(sc().gmodel||'').trim();return!m||/^(groq\/)?compound/i.test(m)?GM_DEF:m};
+async function groqQ(q){const key=sc().gkey;let model=GMODEL(),light=false,w=0,n413=0;
+for(let t=0;t<6;t++){const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,temperature:.3,max_completion_tokens:light?1400:2048,reasoning_effort:'low',tool_choice:'required',tools:[{type:'browser_search'}],messages:[{role:'user',content:PG(q)+(light?LIGHT:'')}]})});
+if(r.status===413){if(++n413<3){light=true;if(n413===2)model=GM_ALT;await new Promise(z=>setTimeout(z,1200));continue}throw new Error('Groq : requête trop volumineuse (413)')}
+if(r.status===429||r.status>=500){if(++w<3){$('#scanInfo').textContent='Groq demande d’attendre (limite atteinte)… nouvel essai dans '+w*12+' s';await new Promise(z=>setTimeout(z,w*12000));continue}throw new Error('Groq : quota atteint (429)')}
+if(!r.ok){let det='';try{det=String(((await r.json()).error||{}).message||'').slice(0,170)}catch{}throw new Error('Groq HTTP '+r.status+' · modèle « '+model+' »'+(det?' : '+det:'')+(r.status===401?' (clé refusée)':r.status===404||r.status===400?' (change « Modèle Groq » ou laisse-le vide)':''))}
+const txt=String(gp(await r.json(),'choices.0.message.content')||'').replace(/```json/gi,'').replace(/```/g,'');const m=txt.match(/\[[\s\S]*\]/);if(!m)return[];try{const a=JSON.parse(m[0]);return Array.isArray(a)?a:[]}catch{return[]}}
 throw new Error('Groq : quota atteint (429)')}
 const pertinent=x=>{const s=[x.title,x.company,x.url].join(' ');return /ibode|bloc op/i.test(s)&&/apprenti|alternan|cfa|ecole|école|institut|formation/i.test(s)};
 async function scanGroq(){const out=[],errs=[],per=[],rej=[];let ok=0,stop=false,nohttps=0;
 for(let i=0;i<QG.length&&!stop;i++){$('#scanInfo').textContent='Recherche web (Groq) '+(i+1)+'/'+QG.length+'…';
-try{const a=await groqQ(QG[i]);out.push(...a);per.push(a.length);ok++}catch(e){per.push('✗');const m=e.message==='Failed to fetch'?'Groq : appel bloqué par le navigateur, ou réseau coupé':e.message;errs.push(m);if(/HTTP (400|401|403|404)|quota atteint|bloqué/.test(m))stop=true}}
+try{const a=await groqQ(QG[i]);out.push(...a);per.push(a.length);ok++}catch(e){per.push('✗');const m=NETERR(e.message)?'Groq : appel bloqué par le navigateur, ou réseau coupé':e.message;errs.push(m);if(/HTTP (400|401|403|404)|quota atteint|bloqué/.test(m))stop=true}}
 if(ok>0&&ok<QG.length)errs.push('Recherche web : '+ok+'/'+QG.length+' requêtes abouties');
 const vus=new Set(),jobs=[];
 for(const x of out){const u=String(x&&x.url||''),url=/^https:\/\//i.test(u)?u:'';if(!url||!x.title){nohttps++;continue}
@@ -537,8 +541,8 @@ const errs=[],parts=[],by=[];let base=null;
 try{base=await scanFile(sc().url||'offres.json')}catch(e){const m=embedded();if(m)base={...m,embedded:true};else errs.push('Aucun fichier offres.json ni offres intégrées ('+e.message+')')}
 const diag=[];
 if(!sc().key&&!sc().gkey)diag.push('Aucune clé saisie (ni Groq, ni La bonne alternance) : seules les offres du fichier sont affichées.');
-if(sc().key){try{const d=await scanDirect();parts.push(d);by.push('La bonne alternance');diag.push('La bonne alternance : '+d.jobs.length+' offre(s), '+d.recruiters.length+' recruteur(s).')}catch(e){const m=e.message==='Failed to fetch'?'appel bloqué par le navigateur, ou réseau coupé':e.message;errs.push('API La bonne alternance : '+m);diag.push('La bonne alternance : échec ('+m+').')}}
-if(sc().gkey){const g=await scanGroq();errs.push(...g.errs);{const s=g.stat;diag.push('Groq : '+s.ok+'/'+s.total+' recherches abouties (résultats par recherche : '+s.per.join(', ')+'), '+s.raw+' résultat(s) brut(s), '+g.jobs.length+' retenu(s)'+(s.nohttps?', '+s.nohttps+' sans lien https':'')+(s.rej.length?', '+s.rej.length+' écarté(s) hors sujet ('+s.rej.slice(0,3).join(' ; ')+')':'')+'.')}if(g.jobs.length||!g.errs.length){parts.push({jobs:g.jobs});by.push('recherche web Groq')}}
+if(sc().key)diag.push('La bonne alternance : non interrogée depuis l’appli (l’API n’accepte pas les appels depuis une page web). Elle est lue par le scan GitHub : onglet Actions > Scan offres IBODE > Run workflow.');
+if(sc().gkey){const g=await scanGroq();errs.push(...g.errs);{const s=g.stat;diag.push('Groq : '+s.ok+'/'+s.total+' recherches abouties (résultats par recherche : '+s.per.join(', ')+'), '+s.raw+' résultat(s) brut(s), '+g.jobs.length+' retenu(s)'+(s.nohttps?', '+s.nohttps+' sans lien https':'')+(s.rej.length?', '+s.rej.length+' écarté(s) hors sujet ('+s.rej.slice(0,3).join(' ; ')+')':'')+'. Modèle : « '+GMODEL()+' ».')}if(g.jobs.length||!g.errs.length){parts.push({jobs:g.jobs});by.push('recherche web Groq')}}
 if(base)parts.push(base);
 diag.push('Fichier d’offres : '+(base?(base.jobs||[]).length+' offre(s)'+(base.embedded?' (copie intégrée à l’appli)':''):'introuvable')+'.');
 if(!parts.length){$('#scanInfo').textContent=errs.join(' · ')||'Rien à afficher.';return}

@@ -4,8 +4,15 @@ Sous « Scan quotidien », un encadré de diagnostic détaille chaque source apr
 
 Un bouton rond « ↑ » apparaît en bas à droite dès que tu as descendu la page (iPhone compris, au-dessus de la barre d'accueil) : il te ramène en haut.
 
+## La bonne alternance : lue par GitHub, pas par l'appli (v8)
+L'API La bonne alternance n'accepte les appels depuis un navigateur que pour son propre site : depuis une page hébergée ailleurs, Safari répond « Load failed », quelle que soit la clé. L'appli ne l'interroge donc plus. Elle est lue par le scan GitHub (secret `IBODE_LBA_TOKEN`) : onglet Actions > « Scan offres IBODE » > « Run workflow ». Le champ « Clé API » de l'appli sert seulement à créer ce secret (« Envoyer les clés (chiffrées) »).
+Les erreurs Groq affichent maintenant le modèle envoyé et le message renvoyé par Groq.
+
+## Modèle Groq (v9)
+Groq a retiré `groq/compound` et `groq/compound-mini` le 21/09/2026 (erreur 404). Comme le radar BTS, l'appli et le scan GitHub utilisent `openai/gpt-oss-20b` avec l'outil `browser_search`, et se replient sur `openai/gpt-oss-120b` si la requête est trop volumineuse (413). Un ancien nom de modèle resté dans le champ « Modèle Groq » est ignoré. Pour séparer le quota de celui du BTS, saisis `openai/gpt-oss-120b` dans ce champ.
+
 ## Clé Groq et clé La bonne alternance : directement dans l'appli (comme le radar BTS)
-Dans « Scan quotidien », colle ta clé Groq (`gsk_…`) et, si tu l'as, la clé La bonne alternance, puis « Enregistrer ». Les clés restent sur l'appareil (jamais dans la synchro ni dans les fichiers de secours). Au premier lancement de la journée, l'appli interroge Groq (6 recherches web) et l'API La bonne alternance, puis fusionne le résultat avec les offres du scan GitHub. « Scanner maintenant » relance à la demande. Le champ « Modèle Groq » sert si `groq/compound` est refusé ou si tu veux séparer le quota de celui du radar BTS (voir plus bas).
+Dans « Scan quotidien », colle ta clé Groq (`gsk_…`) et, si tu l'as, la clé La bonne alternance, puis « Enregistrer ». Les clés restent sur l'appareil (jamais dans la synchro ni dans les fichiers de secours). Au premier lancement de la journée, l'appli interroge Groq (6 recherches web) et l'API La bonne alternance, puis fusionne le résultat avec les offres du scan GitHub. « Scanner maintenant » relance à la demande. Le champ « Modèle Groq » sert si `openai/gpt-oss-20b` est refusé ou si tu veux séparer le quota de celui du radar BTS (voir plus bas).
 Le scan GitHub (secrets IBODE_GROQ_KEY / IBODE_LBA_TOKEN) devient facultatif : il ne sert que pour un scan chaque jour appli fermée.
 
 ## Deux appareils : ce qui se synchronise
@@ -26,13 +33,13 @@ Le scan ne tourne pas dans ton navigateur : c'est GitHub qui le lance chaque jou
    - Dans le dépôt : Settings > Secrets and variables > Actions > « New repository secret », nom **`IBODE_GROQ_KEY`**, valeur = la clé.
    - Facultatif, en plus : jeton gratuit de l'API La bonne alternance (api.apprentissage.beta.gouv.fr), secret **`IBODE_LBA_TOKEN`**.
    - Une seule des deux clés suffit. Ne colle jamais une clé dans une conversation. Plus simple : crée les secrets depuis l'appli (section ci-dessous).
-   - Variable facultative `GROQ_MODEL` (onglet « Variables ») : nom du modèle Groq avec recherche web, si le modèle par défaut (`groq/compound`) est refusé.
+   - Variable facultative `GROQ_MODEL` (onglet « Variables ») : nom du modèle Groq avec recherche web, si le modèle par défaut (`openai/gpt-oss-20b`) est refusé.
 5. Onglet Actions > « Scan offres IBODE » > « Run workflow » pour tester tout de suite. Ensuite le scan se relance seul chaque jour.
 
 ## Quotas Groq : ne pas gêner le radar BTS
 - Groq applique ses limites **à l'organisation (au compte), pas à chaque clé**, et séparément **pour chaque modèle**. Deux clés d'un même compte partagent donc les mêmes quotas pour un même modèle. Un dépassement renvoie l'erreur **429** (une erreur 403 signale plutôt un accès refusé).
 - Pour que le radar IBODE et le radar BTS ne se gênent pas, choisis l'une de ces options :
-  1. **Un autre modèle** : définis la variable `GROQ_MODEL` du dépôt IBODE sur un modèle avec recherche web différent de celui du BTS (ex. `groq/compound-mini`, si ton compte le propose). Les limites sont indépendantes d'un modèle à l'autre.
+  1. **Un autre modèle** : définis la variable `GROQ_MODEL` du dépôt IBODE sur un modèle avec recherche web différent de celui du BTS (ex. `openai/gpt-oss-120b`, si ton compte le propose). Les limites sont indépendantes d'un modèle à l'autre.
   2. **Un autre compte Groq** (autre adresse e-mail) pour des quotas totalement séparés.
   3. **Moins de requêtes** : variable `SCAN_QUERIES` (ex. `3` au lieu de 6).
   4. **Un autre horaire** : ce scan est réglé vers 4 h 40 / 5 h 40 ; vérifie que celui du BTS tombe à une autre heure (ligne `cron` de `scan.yml`).
