@@ -1,5 +1,7 @@
 # Radar alternance IBODE : scan quotidien automatique (gratuit)
 
+Sous « Scan quotidien », un encadré de diagnostic détaille chaque source après un scan : clés saisies ou non, nombre de recherches Groq abouties, résultats bruts, offres retenues ou écartées (avec des exemples), offres du fichier, total affiché.
+
 Un bouton rond « ↑ » apparaît en bas à droite dès que tu as descendu la page (iPhone compris, au-dessus de la barre d'accueil) : il te ramène en haut.
 
 ## Clé Groq et clé La bonne alternance : directement dans l'appli (comme le radar BTS)

@@ -131,6 +131,7 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <h2>Scan quotidien</h2>
 <div class="scanbox">
 <p class="meta" id="scanInfo"></p>
+<p class="src" id="scanDiag" style="white-space:pre-line"></p>
 <div class="bar">
 <input id="scanKey" type="password" autocomplete="off" placeholder="Clé API (stockée sur cet appareil)" aria-label="Clé API La bonne alternance">
 <input id="groqKey" type="password" autocomplete="off" placeholder="Clé Groq (gsk_…) : recherche web" aria-label="Clé Groq">
@@ -479,6 +480,7 @@ const d=D.scanned_at?new Date(D.scanned_at).toLocaleString('fr-FR',{dateStyle:'s
 $('#scanInfo').textContent=(D.by?'Scan réalisé par '+D.by+' le ':'Dernier scan : ')+d+' · '+J.length+' offre(s) d’apprentissage, dont '+nj+' nouvelle(s) · '+R.length+' recruteur(s) repéré(s).'+(D.zone?' Zone : '+(D.zone==='rennes'?'autour de Rennes (60 km)':'France entière (recruteurs : autour de Rennes)')+'.':'')+(D.embedded?' (offres intégrées à l’appli, du dernier scan enregistré dans ce fichier)':'')+(D.errors&&D.errors.length?' ⚠ '+[...new Set(D.errors)].join(' · '):'');
 document.title=(nj?'('+nj+' nouvelle'+(nj>1?'s':'')+') ':'')+'Radar alternance IBODE · rentrée 09/2027';
 $('#scanGrid').innerHTML=J.map(scCard).join('')||'<p class="empty">Aucune offre d’apprentissage IBODE au dernier scan.</p>';
+$('#scanDiag').textContent=(D.diag||[]).join('\n');
 $('#recGrid').innerHTML=R.map(scCard).join('');}
 const gp=(o,p)=>p.split('.').reduce((a,k)=>a==null?a:a[k],o);
 const nz=(x,kind)=>({id:String(gp(x,'identifier.id')??gp(x,'identifier.partner_job_id')??''),kind,title:gp(x,'offer.title')||(kind==='recruteur'?'Recruteur identifié':'(sans titre)'),company:gp(x,'workplace.name')||gp(x,'workplace.brand')||gp(x,'workplace.legal_name')||'',city:gp(x,'workplace.location.address')||'',url:gp(x,'apply.url')||gp(x,'workplace.website')||'',published:String(gp(x,'offer.publication.creation')||'').slice(0,10),start:String(gp(x,'contract.start')||'').slice(0,10),source:gp(x,'identifier.partner_label')||'La bonne alternance'});
@@ -512,15 +514,17 @@ if(!r.ok)throw new Error('Groq HTTP '+r.status+(r.status===401?' (clé refusée)
 const m=(gp(await r.json(),'choices.0.message.content')||'').match(/\[[\s\S]*\]/);if(!m)return[];try{const a=JSON.parse(m[0]);return Array.isArray(a)?a:[]}catch{return[]}}
 throw new Error('Groq : quota atteint (429)')}
 const pertinent=x=>{const s=[x.title,x.company,x.url].join(' ');return /ibode|bloc op/i.test(s)&&/apprenti|alternan|cfa|ecole|école|institut|formation/i.test(s)};
-async function scanGroq(){const out=[],errs=[];let ok=0,stop=false;
+async function scanGroq(){const out=[],errs=[],per=[],rej=[];let ok=0,stop=false,nohttps=0;
 for(let i=0;i<QG.length&&!stop;i++){$('#scanInfo').textContent='Recherche web (Groq) '+(i+1)+'/'+QG.length+'…';
-try{out.push(...await groqQ(QG[i]));ok++}catch(e){const m=e.message==='Failed to fetch'?'Groq : appel bloqué par le navigateur, ou réseau coupé':e.message;errs.push(m);if(/HTTP (400|401|403|404)|quota atteint|bloqué/.test(m))stop=true}}
+try{const a=await groqQ(QG[i]);out.push(...a);per.push(a.length);ok++}catch(e){per.push('✗');const m=e.message==='Failed to fetch'?'Groq : appel bloqué par le navigateur, ou réseau coupé':e.message;errs.push(m);if(/HTTP (400|401|403|404)|quota atteint|bloqué/.test(m))stop=true}}
 if(ok>0&&ok<QG.length)errs.push('Recherche web : '+ok+'/'+QG.length+' requêtes abouties');
 const vus=new Set(),jobs=[];
-for(const x of out){const u=String(x&&x.url||''),url=/^https:\/\//i.test(u)?u:'';if(!url||!x.title)continue;
+for(const x of out){const u=String(x&&x.url||''),url=/^https:\/\//i.test(u)?u:'';if(!url||!x.title){nohttps++;continue}
 const e={id:'gq-'+hsh(url),kind:'offre',title:String(x.title).slice(0,160),company:String(x.company||'').slice(0,120),city:String(x.city||'').slice(0,80),url,published:/^\d{4}-\d{2}-\d{2}$/.test(x.published||'')?x.published:'',start:'',source:String(x.source||'Recherche web').slice(0,80)};
-const k=normK(e.title+' '+e.company);if(vus.has(e.id)||vus.has(k)||!pertinent(e))continue;vus.add(e.id);vus.add(k);jobs.push(e)}
-return{jobs,errs:[...new Set(errs)]}}
+const k=normK(e.title+' '+e.company);if(vus.has(e.id)||vus.has(k))continue;
+if(!pertinent(e)){rej.push(e.title);continue}
+vus.add(e.id);vus.add(k);jobs.push(e)}
+return{jobs,errs:[...new Set(errs)],stat:{ok,total:QG.length,per,raw:out.length,nohttps,rej}}}
 const mergeD=parts=>{const jobs=[],rec=[],sj=new Set(),sr=new Set();
 parts.forEach(p=>{(p.jobs||[]).forEach(x=>{const k=normK(x.title+' '+x.company);if(sj.has(x.id)||sj.has(k))return;sj.add(x.id);sj.add(k);jobs.push(x)});(p.recruiters||[]).forEach(x=>{if(sr.has(x.id))return;sr.add(x.id);rec.push(x)})});return{jobs,recruiters:rec}};
 const done=live=>{if(live)sc().last=Date.now();sc().cache=D;save();drawScan()};
@@ -531,14 +535,17 @@ if(force!==true&&sc().cache&&sc().last&&Date.now()-sc().last<DAY){D=sc().cache;d
 $('#scanInfo').textContent='Scan en cours…';
 const errs=[],parts=[],by=[];let base=null;
 try{base=await scanFile(sc().url||'offres.json')}catch(e){const m=embedded();if(m)base={...m,embedded:true};else errs.push('Aucun fichier offres.json ni offres intégrées ('+e.message+')')}
-if(sc().key){try{parts.push(await scanDirect());by.push('La bonne alternance')}catch(e){errs.push('API La bonne alternance : '+(e.message==='Failed to fetch'?'appel bloqué par le navigateur, ou réseau coupé':e.message))}}
-if(sc().gkey){const g=await scanGroq();errs.push(...g.errs);if(g.jobs.length||!g.errs.length){parts.push({jobs:g.jobs});by.push('recherche web Groq')}}
+const diag=[];
+if(!sc().key&&!sc().gkey)diag.push('Aucune clé saisie (ni Groq, ni La bonne alternance) : seules les offres du fichier sont affichées.');
+if(sc().key){try{const d=await scanDirect();parts.push(d);by.push('La bonne alternance');diag.push('La bonne alternance : '+d.jobs.length+' offre(s), '+d.recruiters.length+' recruteur(s).')}catch(e){const m=e.message==='Failed to fetch'?'appel bloqué par le navigateur, ou réseau coupé':e.message;errs.push('API La bonne alternance : '+m);diag.push('La bonne alternance : échec ('+m+').')}}
+if(sc().gkey){const g=await scanGroq();errs.push(...g.errs);{const s=g.stat;diag.push('Groq : '+s.ok+'/'+s.total+' recherches abouties (résultats par recherche : '+s.per.join(', ')+'), '+s.raw+' résultat(s) brut(s), '+g.jobs.length+' retenu(s)'+(s.nohttps?', '+s.nohttps+' sans lien https':'')+(s.rej.length?', '+s.rej.length+' écarté(s) hors sujet ('+s.rej.slice(0,3).join(' ; ')+')':'')+'.')}if(g.jobs.length||!g.errs.length){parts.push({jobs:g.jobs});by.push('recherche web Groq')}}
 if(base)parts.push(base);
+diag.push('Fichier d’offres : '+(base?(base.jobs||[]).length+' offre(s)'+(base.embedded?' (copie intégrée à l’appli)':''):'introuvable')+'.');
 if(!parts.length){$('#scanInfo').textContent=errs.join(' · ')||'Rien à afficher.';return}
 const old=sc().cache,t0=today(),cut=addD(t0,-21),fm=new Map(((old&&old.jobs)||[]).map(x=>[x.id,x.found]));
 if(old&&old.by)parts.push({jobs:(old.jobs||[]).filter(x=>(x.found||t0)>=cut),recruiters:old.recruiters||[]});
 const mg=mergeD(parts);mg.jobs.forEach(x=>{x.found=x.found||fm.get(x.id)||t0});
-D={scanned_at:by.length?new Date().toISOString():(base&&base.scanned_at)||new Date().toISOString(),by:by.length?'cette appli ('+by.join(' + ')+')':(base&&base.by)||'',zone:zoneOf(),jobs:mg.jobs,recruiters:mg.recruiters,errors:[...errs,...((base&&base.errors)||[])],embedded:!by.length&&!!(base&&base.embedded)};
+D={scanned_at:by.length?new Date().toISOString():(base&&base.scanned_at)||new Date().toISOString(),by:by.length?'cette appli ('+by.join(' + ')+')':(base&&base.by)||'',zone:zoneOf(),jobs:mg.jobs,recruiters:mg.recruiters,errors:[...errs,...((base&&base.errors)||[])],diag:[...diag,'Total affiché : '+mg.jobs.length+' offre(s), '+mg.recruiters.length+' recruteur(s).'],embedded:!by.length&&!!(base&&base.embedded)};
 done(by.length>0)}
 $('#scanSave').onclick=()=>{const v=$('#scanUrl').value.trim(),g=$('#groqKey').value.trim();if(v&&!okUrl(v))return flash('Adresse invalide.');if(g&&!/^gsk_/.test(g))return flash('Une clé Groq commence par gsk_.');sc().url=v;sc().key=$('#scanKey').value.trim();sc().gkey=g;sc().gmodel=$('#groqModel').value.trim();save();scan(true)};
 $('#scanNow').onclick=()=>scan(true);
