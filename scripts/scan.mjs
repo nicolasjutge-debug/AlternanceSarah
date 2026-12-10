@@ -3,13 +3,13 @@
 // Clés propres à ce radar, jamais partagées avec un autre projet. Dans le dépôt GitHub (Settings > Secrets > Actions) :
 //   IBODE_GROQ_KEY   (transmise ici sous le nom GROQ_API_KEY) : nouvelle clé Groq dédiée, pour la recherche web
 //   IBODE_LBA_TOKEN  (transmise ici sous le nom LBA_TOKEN)    : jeton gratuit de l'API La bonne alternance, facultatif
-//   variable GROQ_MODEL (facultatif) : modèle Groq avec recherche web, par défaut groq/compound
+//   variable GROQ_MODEL (facultatif) : modèle Groq avec recherche web, par défaut openai/gpt-oss-20b (groq/compound est retiré depuis le 21/09/2026)
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 
 const FILE = 'offres.json';
 const LOC = { latitude: '48.1173', longitude: '-1.6778', radius: '60' }; // Rennes, pour les recruteurs
-const MODEL = process.env.GROQ_MODEL || 'groq/compound';
+const MODEL = (/^(groq\/)?compound/i.test(process.env.GROQ_MODEL || '') ? '' : process.env.GROQ_MODEL) || 'openai/gpt-oss-20b';
 const errors = [];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const gp = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
@@ -74,10 +74,11 @@ async function groq(q) {
     const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + process.env.GROQ_API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: MODEL, temperature: 0, messages: [{ role: 'user', content: PROMPT(q) }] })
+      body: JSON.stringify({ model: MODEL, temperature: 0.3, max_completion_tokens: 2048, reasoning_effort: 'low', tool_choice: 'required', tools: [{ type: 'browser_search' }], messages: [{ role: 'user', content: PROMPT(q) }] })
     });
+    if (r.status === 413) { if (essai < 4) { await sleep(1500); continue; } throw new Error('Groq : requête trop volumineuse (413)'); }
     if (r.status === 429 || r.status >= 500) { await sleep(essai * 15000); continue; } // limite : on attend puis on relance
-    if (!r.ok) throw new Error('Groq HTTP ' + r.status);
+    if (!r.ok) { let det = ''; try { det = String(((await r.json()).error || {}).message || '').slice(0, 170); } catch { /* corps absent */ } throw new Error('Groq HTTP ' + r.status + ' (modèle « ' + MODEL + ' »)' + (det ? ' : ' + det : '')); }
     const txt = gp(await r.json(), 'choices.0.message.content') || '';
     const m = txt.match(/\[[\s\S]*\]/);
     if (!m) return [];
