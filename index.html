@@ -66,6 +66,9 @@ label{display:grid;gap:3px;font-size:13px;color:var(--dim)}
 .sc .act{display:flex;flex-wrap:wrap;gap:8px}
 .sc .act button{border:1px solid var(--teal);background:#fff;color:var(--teal);border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
 .scanbox{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:12px}
+#top{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:48px;height:48px;border-radius:50%;border:0;background:var(--teal);color:#fff;font-size:22px;line-height:1;box-shadow:0 2px 10px rgba(0,0,0,.3);cursor:pointer;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50}
+#top.on{opacity:1;pointer-events:auto}
+dialog{width:min(640px,94vw);border:1px solid var(--line);border-radius:12px;padding:16px}dialog::backdrop{background:rgba(0,0,0,.4)}dialog label{display:block;margin-top:8px}dialog textarea,dialog input{width:100%}
 .tabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .tabs button{border:1px solid var(--teal);background:#fff;color:var(--teal);border-radius:8px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}
 .tabs button[aria-pressed=true]{background:var(--teal);color:#fff}
@@ -130,12 +133,21 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <p class="meta" id="scanInfo"></p>
 <div class="bar">
 <input id="scanKey" type="password" autocomplete="off" placeholder="Clé API (stockée sur cet appareil)" aria-label="Clé API La bonne alternance">
+<input id="groqKey" type="password" autocomplete="off" placeholder="Clé Groq (gsk_…) : recherche web" aria-label="Clé Groq">
+<input id="groqModel" autocomplete="off" placeholder="Modèle Groq (vide = groq/compound)" aria-label="Modèle Groq">
 <input id="scanUrl" type="url" placeholder="Option : adresse de offres.json (scan quotidien)" aria-label="Adresse du fichier d’offres">
 <select id="scanZone" aria-label="Zone de recherche"><option value="fr">France entière</option><option value="rennes">Autour de Rennes (60 km)</option></select>
 <button id="scanSave" type="button">Enregistrer</button>
 <button id="scanNow" type="button">Scanner maintenant</button>
 <button id="scanSeen" type="button">Tout marquer comme vu</button>
 </div>
+<details class="ad" id="ghBox"><summary>Option : scan chaque jour sur GitHub, même appli fermée (envoyer mes clés)</summary>
+<p class="src">Le scan quotidien tourne sur GitHub et lit des secrets chiffrés du dépôt, pas les champs de l’appli. Cette fonction les crée pour toi (IBODE_GROQ_KEY, IBODE_LBA_TOKEN), chiffrés dans ton navigateur avant l’envoi. Il faut un jeton GitHub « fine-grained » limité à ce seul dépôt, avec Secrets et Actions en lecture/écriture. Jeton et clé Groq ne sont pas conservés.</p>
+<div class="bar"><input id="ghRepo" autocomplete="off" placeholder="compte/dépôt" aria-label="Dépôt GitHub"><input id="ghTok" type="password" autocomplete="off" placeholder="Jeton GitHub (github_pat_…)" aria-label="Jeton GitHub"></div>
+<div class="bar"><input id="ghGroq" type="password" autocomplete="off" placeholder="Clé Groq (gsk_…)" aria-label="Clé Groq"><label><input id="ghLba" type="checkbox" checked> envoyer aussi la « Clé API » La bonne alternance ci-dessus</label></div>
+<div class="bar"><button id="ghSend" type="button">Envoyer les clés (chiffrées)</button><button id="ghRun" type="button">Lancer le scan maintenant</button></div>
+<p class="src">Sans jeton : <a href="https://console.groq.com/keys" target="_blank" rel="noopener">1. créer la clé Groq</a> · <a id="ghL2" href="#" target="_blank" rel="noopener">2. créer le secret IBODE_GROQ_KEY</a> · <a id="ghL3" href="#" target="_blank" rel="noopener">3. lancer le scan</a></p>
+<p class="meta" id="ghS"></p></details>
 <div class="grid" id="scanGrid"></div>
 <details id="scanRec"><summary>Recruteurs repérés (candidature spontanée)</summary><div class="grid" id="recGrid"></div></details>
 </div>
@@ -145,6 +157,9 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <label style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" id="mPre" style="width:auto"> Préremplir les liens e-mail des pistes avec ce modèle (sinon : simple lien vers l’adresse)</label>
 <div class="row"><label>Objet<input id="mSub"></label></div>
 <label>Message<textarea id="mBody" rows="14"></textarea></label>
+<h3 style="font-size:15px;margin:16px 0 6px">Modèle de relance (envois groupés du suivi)</h3>
+<div class="row"><label>Objet<input id="rSub"></label></div>
+<label>Message<textarea id="rBody" rows="9"></textarea></label>
 <div class="bar" style="margin-top:10px"><button id="mSave" type="button">Enregistrer le modèle</button><button id="mCopy" type="button">Copier le message</button><button id="mReset" type="button">Rétablir le modèle d’origine</button></div>
 </details>
 
@@ -235,6 +250,15 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <p class="src">Relances calculées à partir de la date d’envoi : R1 à J+10, R2 à J+25, R3 à J+40. Chaque lot respecte le nombre maximal d’adresses par message.</p>
 </div>
 </main>
+<button id="top" type="button" aria-label="Remonter en haut de la page">↑</button>
+<dialog id="mailDlg" aria-labelledby="mdT"><h3 id="mdT" style="margin:0 0 6px">Message en copie cachée</h3>
+<p class="meta" id="mdInfo"></p>
+<label>Cci (destinataires cachés)<textarea id="mdBcc" rows="3" readonly></textarea></label>
+<label>Objet<input id="mdSub"></label>
+<label>Message<textarea id="mdBody" rows="11"></textarea></label>
+<div class="bar lba"><button id="mdMail" type="button">✉ Ouvrir dans ma messagerie</button><a id="mdGm" target="_blank" rel="noopener">Gmail</a><a id="mdOl" target="_blank" rel="noopener">Outlook</a></div>
+<div class="bar"><button id="mdCopyB" type="button">Copier les adresses</button><button id="mdCopyM" type="button">Copier le message</button><button id="mdSent" type="button">✓ Marquer comme envoyé</button><button id="mdClose" type="button">Fermer</button></div>
+<p class="meta" id="mdMsg" role="status"></p></dialog>
 
 <footer><div class="w">Les annonces sont des postes d’IBODE ou d’IDE de bloc, pas des offres d’alternance : je n’ai trouvé aucune offre d’apprentissage IBODE publiée autour de Rennes au 07/12/2026. Les autres pistes sont des établissements à contacter. Les données restent sur cet appareil : exporte régulièrement un fichier de sauvegarde, l’import fusionne sans écraser.</div></footer>
 
@@ -333,16 +357,23 @@ if(S.items.some(x=>x.n.toLowerCase()===n.toLowerCase()))return flash('« '+n+' �
 mut(()=>S.items.push({id:'u'+Date.now(),t:$('#at').value,n,v:$('#av').value.trim(),u:okUrl($('#au').value.trim()),st:'rep',d:'',c:$('#ac').value.trim(),note:$('#ano').value.trim(),m:Date.now()}));
 ['#an','#av','#au','#ac','#ano'].forEach(s=>$(s).value='');flash('Piste ajoutée.')};
 $('#undo').onclick=()=>{const h=S.hist.pop();if(!h)return;S.items=JSON.parse(h);S.items.forEach(i=>delete S.del[i.id]);save();draw();flash('Dernière modification annulée.')};
-function buildExport(){return{v:2,at:new Date().toISOString(),items:S.items,seen:S.seen,del:S.del,mail:S.mail,maxBcc:S.maxBcc||15,cfgAt:S.cfgAt||0,scan:{seen:S.scan.seen,hide:S.scan.hide}}}
+function liveRes(){const c=S.scan.cache;return c&&S.scan.last&&c.by&&Array.isArray(c.jobs)?{at:S.scan.last,scanned_at:c.scanned_at,by:c.by,zone:c.zone,jobs:[...c.jobs].sort((a,b)=>a.id<b.id?-1:1),recruiters:[...(c.recruiters||[])].sort((a,b)=>a.id<b.id?-1:1),errors:c.errors||[]}:null}
+function buildExport(){return{v:2,at:new Date().toISOString(),items:S.items,seen:S.seen,del:S.del,mail:S.mail,maxBcc:S.maxBcc||15,cfgAt:S.cfgAt||0,scan:{seen:S.scan.seen,hide:S.scan.hide},scanRes:liveRes()}}
 function applyImport(p){const L=p&&p.items;if(!Array.isArray(L))throw 0;
-const u=(a,b)=>[...new Set([...(a||[]),...(b||[])])];
+const u=(a,b)=>[...new Set([...(a||[]),...(b||[])])];let adopt=false;
 mut(()=>{
 const dl=p.del||{};Object.keys(dl).forEach(k=>{if(!(S.del[k]>=dl[k]))S.del[k]=dl[k]});
 L.forEach(x=>{if(S.del[x.id]&&S.del[x.id]>(x.m||0))return;const o=S.items.find(y=>y.id===x.id);if(!o)S.items.push(x);else if((x.m||0)>(o.m||0))Object.assign(o,x)});
 S.items=S.items.filter(i=>!(S.del[i.id]&&S.del[i.id]>(i.m||0)));
 S.seen=u(S.seen,p.seen);S.scan.seen=u(S.scan.seen,p.scan&&p.scan.seen);S.scan.hide=u(S.scan.hide,p.scan&&p.scan.hide);
-if((p.cfgAt||0)>(S.cfgAt||0)&&p.mail){S.mail={...p.mail};if(p.maxBcc)S.maxBcc=p.maxBcc;S.cfgAt=p.cfgAt}});
-$('#mSub').value=S.mail.subj;$('#mBody').value=S.mail.body;$('#mPre').checked=!!S.mail.pre;return L.length}
+if((p.cfgAt||0)>(S.cfgAt||0)&&p.mail){S.mail={...p.mail};if(p.maxBcc)S.maxBcc=p.maxBcc;S.cfgAt=p.cfgAt}
+const r=p.scanRes;if(r&&Array.isArray(r.jobs)){const c=S.scan.cache,loc=c&&S.scan.last&&c.by?c:null,t0=today(),cut=addD(t0,-21);
+const un=(x,y,f)=>{const m=new Map();[...(x||[]),...(y||[])].forEach(z=>{if(!m.has(z.id)&&(!f||f(z)))m.set(z.id,z)});return[...m.values()]};
+const nw=!loc||(r.at||0)>(S.scan.last||0);
+S.scan.cache={scanned_at:nw?r.scanned_at:loc.scanned_at,by:nw?r.by:loc.by,zone:nw?r.zone:loc.zone,jobs:un(loc&&loc.jobs,r.jobs,z=>(z.found||t0)>=cut),recruiters:un(loc&&loc.recruiters,r.recruiters),errors:nw?(r.errors||[]):(loc.errors||[])};
+S.scan.last=Math.max(S.scan.last||0,r.at||0);adopt=true}});
+if(adopt){try{D=S.scan.cache;drawScan()}catch(e){}}
+$('#mSub').value=S.mail.subj;$('#mBody').value=S.mail.body;$('#mPre').checked=!!S.mail.pre;fillR();return L.length}
 $('#exp').onclick=async()=>{const blob=new Blob([JSON.stringify(buildExport(),null,1)],{type:'application/json'}),f=new File([blob],'radar-ibode-sync.json',{type:'application/json'});
 try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Radar IBODE – synchro'});flash('Fichier de synchro partagé : enregistre-le dans Fichiers ou envoie-le à l’autre appareil.');return}}catch(e){if(e&&e.name==='AbortError')return}
 const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);flash('Fichier de synchro exporté : importe-le sur l’autre appareil.')};
@@ -363,7 +394,7 @@ const call=async(u,o)=>{const r=await fetch(u,o);let j={};try{j=await r.json()}c
 try{let b=b0,same=false;
 if(b){const p=await call(api+'/'+b+'/latest',{headers:{...H,'X-Bin-Meta':'false'}});
 if(p&&Array.isArray(p.items)){const s0=sySig(),h0=S.hist.slice();applyImport(p);if(sySig()===s0){S.hist=h0;save()}same=syNz(p)===syNz(buildExport())}}
-const body=JSON.stringify(buildExport());if(body.length>95000)throw new Error('données trop volumineuses (limite gratuite JSONBin : 100 ko)');
+let body=JSON.stringify(buildExport());if(body.length>95000){const e0=buildExport();delete e0.scanRes;body=JSON.stringify(e0)}if(body.length>95000)throw new Error('données trop volumineuses (limite gratuite JSONBin : 100 ko)');
 if(!b){const j=await call(api,{method:'POST',headers:{...H,'Content-Type':'application/json','X-Bin-Private':'true','X-Bin-Name':'radar-ibode'},body});b=j.metadata.id;$('#syB').value=b}
 else if(!same)await call(api+'/'+b,{method:'PUT',headers:{...H,'Content-Type':'application/json'},body});
 SY={k,b};localStorage.setItem(SYK,JSON.stringify(SY));syLast=Date.now();
@@ -373,7 +404,40 @@ catch(e){syMsg('✗ '+e.message);if(!quiet)flash('Synchro en ligne impossible : 
 syBusy=false}
 $('#syGo').onclick=()=>syncNow(false);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SY.k&&SY.b&&Date.now()-syLast>60000)syncNow(true)});
-if(SY.k&&SY.b)setTimeout(()=>syncNow(true),800);
+/*GH-START*/
+/* Chiffrement « sealed box » (compatible libsodium / GitHub secrets) : BLAKE2b-24 + tweetnacl chargé à la demande */
+const B2IV=['6a09e667f3bcc908','bb67ae8584caa73b','3c6ef372fe94f82b','a54ff53a5f1d36f1','510e527fade682d1','9b05688c2b3e6c1f','1f83d9abfb41bd6b','5be0cd19137e2179'];
+const B2S=[[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],[14,10,4,8,9,15,13,6,1,12,0,2,11,7,5,3],[11,8,12,0,5,2,15,13,10,14,3,6,7,1,9,4],[7,9,3,1,13,12,11,14,2,6,5,10,4,0,15,8],[9,0,5,7,2,4,10,15,14,1,11,12,6,8,3,13],[2,12,6,10,0,11,8,3,4,13,7,5,15,14,1,9],[12,5,1,15,14,13,4,10,0,7,6,3,9,2,8,11],[13,11,7,14,12,1,3,9,5,0,15,4,8,6,2,10],[6,15,14,9,11,3,0,8,12,2,13,7,1,4,10,5],[10,2,8,4,7,6,1,5,15,11,9,14,3,12,13,0]];
+function blake2b(msg,n){const B=BigInt,M=(B(1)<<B(64))-B(1),R=(x,k)=>((x>>B(k))|(x<<B(64-k)))&M,IV=B2IV.map(x=>B('0x'+x)),m=Array(16).fill(B(0));
+msg.forEach((b,i)=>{m[i>>3]|=B(b)<<B(8*(i&7))});
+const h=IV.slice();h[0]^=B(0x01010000)^B(n);const v=[...h,...IV];v[12]^=B(msg.length);v[14]^=M;
+const G=(a,b,c,d,x,y)=>{v[a]=(v[a]+v[b]+x)&M;v[d]=R(v[d]^v[a],32);v[c]=(v[c]+v[d])&M;v[b]=R(v[b]^v[c],24);v[a]=(v[a]+v[b]+y)&M;v[d]=R(v[d]^v[a],16);v[c]=(v[c]+v[d])&M;v[b]=R(v[b]^v[c],63)};
+for(let r=0;r<12;r++){const s=B2S[r%10];G(0,4,8,12,m[s[0]],m[s[1]]);G(1,5,9,13,m[s[2]],m[s[3]]);G(2,6,10,14,m[s[4]],m[s[5]]);G(3,7,11,15,m[s[6]],m[s[7]]);G(0,5,10,15,m[s[8]],m[s[9]]);G(1,6,11,12,m[s[10]],m[s[11]]);G(2,7,8,13,m[s[12]],m[s[13]]);G(3,4,9,14,m[s[14]],m[s[15]])}
+return Uint8Array.from({length:n},(_,i)=>Number(((h[i>>3]^v[i>>3]^v[(i>>3)+8])>>B(8*(i&7)))&B(255)))}
+function sealBox(text,pkB64){const pk=Uint8Array.from(atob(pkB64),c=>c.charCodeAt(0)),k=nacl.box.keyPair(),nonce=blake2b(Uint8Array.from([...k.publicKey,...pk]),24),box=nacl.box(new TextEncoder().encode(text),nonce,pk,k.secretKey),out=new Uint8Array(32+box.length);out.set(k.publicKey);out.set(box,32);return btoa(String.fromCharCode(...out))}
+const GHK='radar-ibode-gh-repo',NACL_URL='https://cdn.jsdelivr.net/npm/tweetnacl@1.0.3/nacl-fast.min.js',NACL_SRI='sha384-05+sicyRJQ56XpL4U9HJ8YbtSzFDvAg7apPKOGV6A0JsAJKFM68jp5oLnUjG5mEp';
+{const sg=location.pathname.split('/')[1]||'';$('#ghRepo').value=localStorage.getItem(GHK)||(/\.github\.io$/.test(location.hostname)?location.hostname.split('.')[0]+'/'+(sg&&!/\./.test(sg)?sg:location.hostname):'')}
+const ghMsg=t=>{$('#ghS').textContent=t};
+const loadNacl=()=>window.nacl?Promise.resolve():new Promise((ok,ko)=>{const s=document.createElement('script');s.src=NACL_URL;s.integrity=NACL_SRI;s.crossOrigin='anonymous';s.onload=ok;s.onerror=()=>ko(new Error('bibliothèque de chiffrement injoignable (réseau ?)'));document.head.appendChild(s)});
+async function gh(path,o={}){const t=$('#ghTok').value.trim(),r=$('#ghRepo').value.trim();
+if(!/^[\w.-]+\/[\w.-]+$/.test(r))throw new Error('indique le dépôt sous la forme compte/nom');if(!t)throw new Error('colle ton jeton GitHub');
+const res=await fetch('https://api.github.com/repos/'+r+path,{...o,headers:{Authorization:'Bearer '+t,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(o.body?{'Content-Type':'application/json'}:{})}});
+let j={};try{j=await res.json()}catch(e){}
+if(!res.ok)throw new Error(res.status+' '+(res.status===401?'jeton refusé ou expiré':res.status===403||res.status===404?'droits insuffisants (Secrets et Actions en lecture/écriture sur ce dépôt) ou dépôt introuvable':j.message||''));return j}
+$('#ghSend').onclick=async()=>{const b=$('#ghSend');b.disabled=true;
+try{const g=$('#ghGroq').value.trim()||$('#groqKey').value.trim(),l=$('#ghLba').checked?$('#scanKey').value.trim():'';
+if(!g&&!l)throw new Error('saisis la clé Groq (ou la clé La bonne alternance dans « Clé API »)');
+if(g&&!/^gsk_\w+/.test(g))throw new Error('une clé Groq commence par gsk_');
+ghMsg('Chiffrement et envoi…');const pk=await gh('/actions/secrets/public-key');await loadNacl();const ok=[];
+for(const [nom,val] of [['IBODE_GROQ_KEY',g],['IBODE_LBA_TOKEN',l]]){if(!val)continue;
+await gh('/actions/secrets/'+nom,{method:'PUT',body:JSON.stringify({encrypted_value:sealBox(val,pk.key),key_id:pk.key_id})});ok.push(nom)}
+localStorage.setItem(GHK,$('#ghRepo').value.trim());$('#ghGroq').value='';
+ghMsg('✓ Secret(s) créé(s) dans le dépôt : '+ok.join(', ')+'. Lance maintenant le scan.')}
+catch(e){ghMsg('✗ '+e.message)}b.disabled=false};
+$('#ghRun').onclick=async()=>{try{const d=(await gh('')).default_branch||'main';await gh('/actions/workflows/scan.yml/dispatches',{method:'POST',body:JSON.stringify({ref:d})});ghMsg('✓ Scan lancé. Compte 3 à 5 minutes, puis rouvre l’appli : les offres se mettent à jour.')}catch(e){ghMsg('✗ '+e.message)}};
+const ghLinks=()=>{const r=$('#ghRepo').value.trim(),b=/^[\w.-]+\/[\w.-]+$/.test(r)?'https://github.com/'+r:'';$('#ghL2').href=b?b+'/settings/secrets/actions/new':'#';$('#ghL3').href=b?b+'/actions/workflows/scan.yml':'#'};
+$('#ghRepo').oninput=ghLinks;ghLinks();
+/*GH-END*/
 $('#at').innerHTML=Object.entries(TY).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');
 $('#ft').innerHTML='<option value="">Tous les types</option>'+$('#at').innerHTML;
 const j=Math.ceil((new Date('2027-09-01')-new Date())/864e5);
@@ -431,14 +495,52 @@ return{scanned_at:new Date().toISOString(),zone:z,jobs:(jobs||[]).map(x=>nz(x,'o
 const embedded=()=>{try{return JSON.parse(document.getElementById('offresEmbed').textContent)}catch{return null}};
 async function scanFile(u){const r=await fetch(u+(u.includes('?')?'&':'?')+'t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
 const DAY=864e5;
-const done=()=>{sc().last=Date.now();sc().cache=D;save();drawScan()};
-async function scan(force){$('#scanUrl').value=sc().url||'';$('#scanKey').value=sc().key||'';let err='';
-if(force!==true&&sc().key&&sc().cache&&sc().last&&Date.now()-sc().last<DAY){D=sc().cache;drawScan();return}
+const normK=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const hsh=s=>{let x=5381;for(const c of s)x=((x*33)^c.charCodeAt(0))>>>0;return x.toString(36)};
+const QG=[
+'offres d’apprentissage ou d’alternance infirmier de bloc opératoire (IBODE) en Bretagne pour la rentrée de septembre 2027',
+'offres d’apprentissage ou d’alternance IBODE sur Hellowork, France Travail, Indeed ou LinkedIn en France, rentrée 2027',
+'offres d’apprentissage IBODE dans les hôpitaux publics (CHU, centres hospitaliers) sur choisirleservicepublic.gouv.fr et PASS',
+'offres d’apprentissage ou d’alternance IBODE dans les cliniques et groupes privés (Elsan, Ramsay, Vivalto, Hôpitaux Privés Rennais)',
+'annonces Hublo ou plateformes de recrutement santé proposant un contrat d’apprentissage infirmier de bloc opératoire',
+'CFA et écoles IBODE qui cherchent ou relaient des employeurs pour un contrat d’apprentissage IBODE'];
+const PG=q=>`Date du jour : ${today()}.\nRecherche sur le web : ${q}.\nNe retiens que des annonces actuelles et réelles que tu as trouvées, avec leur lien direct (https). N'invente rien.\nRéponds uniquement par un tableau JSON, sans texte autour, de la forme :\n[{"title":"…","company":"…","city":"…","url":"https://…","published":"AAAA-MM-JJ ou vide","source":"site où tu l'as vue"}]\nSi tu ne trouves rien, réponds [].`;
+async function groqQ(q){const key=sc().gkey,model=sc().gmodel||'groq/compound';
+for(let t=1;t<=3;t++){const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,temperature:0,messages:[{role:'user',content:PG(q)}]})});
+if(r.status===429||r.status>=500){if(t<3){$('#scanInfo').textContent='Groq demande d’attendre (limite atteinte)… nouvel essai dans '+t*12+' s';await new Promise(z=>setTimeout(z,t*12000));continue}throw new Error('Groq : quota atteint (429)')}
+if(!r.ok)throw new Error('Groq HTTP '+r.status+(r.status===401?' (clé refusée)':r.status===404||r.status===400?' (modèle refusé : change « Modèle Groq »)':''));
+const m=(gp(await r.json(),'choices.0.message.content')||'').match(/\[[\s\S]*\]/);if(!m)return[];try{const a=JSON.parse(m[0]);return Array.isArray(a)?a:[]}catch{return[]}}
+throw new Error('Groq : quota atteint (429)')}
+const pertinent=x=>{const s=[x.title,x.company,x.url].join(' ');return /ibode|bloc op/i.test(s)&&/apprenti|alternan|cfa|ecole|école|institut|formation/i.test(s)};
+async function scanGroq(){const out=[],errs=[];let ok=0,stop=false;
+for(let i=0;i<QG.length&&!stop;i++){$('#scanInfo').textContent='Recherche web (Groq) '+(i+1)+'/'+QG.length+'…';
+try{out.push(...await groqQ(QG[i]));ok++}catch(e){const m=e.message==='Failed to fetch'?'Groq : appel bloqué par le navigateur, ou réseau coupé':e.message;errs.push(m);if(/HTTP (400|401|403|404)|quota atteint|bloqué/.test(m))stop=true}}
+if(ok>0&&ok<QG.length)errs.push('Recherche web : '+ok+'/'+QG.length+' requêtes abouties');
+const vus=new Set(),jobs=[];
+for(const x of out){const u=String(x&&x.url||''),url=/^https:\/\//i.test(u)?u:'';if(!url||!x.title)continue;
+const e={id:'gq-'+hsh(url),kind:'offre',title:String(x.title).slice(0,160),company:String(x.company||'').slice(0,120),city:String(x.city||'').slice(0,80),url,published:/^\d{4}-\d{2}-\d{2}$/.test(x.published||'')?x.published:'',start:'',source:String(x.source||'Recherche web').slice(0,80)};
+const k=normK(e.title+' '+e.company);if(vus.has(e.id)||vus.has(k)||!pertinent(e))continue;vus.add(e.id);vus.add(k);jobs.push(e)}
+return{jobs,errs:[...new Set(errs)]}}
+const mergeD=parts=>{const jobs=[],rec=[],sj=new Set(),sr=new Set();
+parts.forEach(p=>{(p.jobs||[]).forEach(x=>{const k=normK(x.title+' '+x.company);if(sj.has(x.id)||sj.has(k))return;sj.add(x.id);sj.add(k);jobs.push(x)});(p.recruiters||[]).forEach(x=>{if(sr.has(x.id))return;sr.add(x.id);rec.push(x)})});return{jobs,recruiters:rec}};
+const done=live=>{if(live)sc().last=Date.now();sc().cache=D;save();drawScan()};
+async function scan(force){if(force===true&&SY.k&&SY.b)await Promise.race([syncNow(true),new Promise(r=>setTimeout(r,8000))]);
+$('#scanUrl').value=sc().url||'';$('#scanKey').value=sc().key||'';$('#groqKey').value=sc().gkey||'';$('#groqModel').value=sc().gmodel||'';
+const live=!!(sc().key||sc().gkey);
+if(force!==true&&sc().cache&&sc().last&&Date.now()-sc().last<DAY){D=sc().cache;drawScan();return}
 $('#scanInfo').textContent='Scan en cours…';
-if(sc().key){try{D=await scanDirect();done();return}catch(e){err='Scan direct impossible ('+(e.message==='Failed to fetch'?'le navigateur a bloqué l’appel depuis ce fichier, ou le réseau est coupé':e.message)+'). '}}
-{const fu=sc().url||'offres.json';try{D=await scanFile(fu);done();if(err)$('#scanInfo').textContent+=' '+err+'Données du fichier d’offres affichées à la place.';return}catch(e){const m=embedded();if(m){D={...m,embedded:true};done();return}err+=(sc().url?'Fichier d’offres illisible ('+e.message+').':'Aucune offre intégrée ni fichier offres.json ('+e.message+'). Demande un nouveau scan à Claude, ou ouvre l’aperçu en direct ci-dessous.')}}
-$('#scanInfo').textContent=err}
-$('#scanSave').onclick=()=>{const v=$('#scanUrl').value.trim();if(v&&!okUrl(v))return flash('Adresse invalide.');sc().url=v;sc().key=$('#scanKey').value.trim();save();scan(true)};
+const errs=[],parts=[],by=[];let base=null;
+try{base=await scanFile(sc().url||'offres.json')}catch(e){const m=embedded();if(m)base={...m,embedded:true};else errs.push('Aucun fichier offres.json ni offres intégrées ('+e.message+')')}
+if(sc().key){try{parts.push(await scanDirect());by.push('La bonne alternance')}catch(e){errs.push('API La bonne alternance : '+(e.message==='Failed to fetch'?'appel bloqué par le navigateur, ou réseau coupé':e.message))}}
+if(sc().gkey){const g=await scanGroq();errs.push(...g.errs);if(g.jobs.length||!g.errs.length){parts.push({jobs:g.jobs});by.push('recherche web Groq')}}
+if(base)parts.push(base);
+if(!parts.length){$('#scanInfo').textContent=errs.join(' · ')||'Rien à afficher.';return}
+const old=sc().cache,t0=today(),cut=addD(t0,-21),fm=new Map(((old&&old.jobs)||[]).map(x=>[x.id,x.found]));
+if(old&&old.by)parts.push({jobs:(old.jobs||[]).filter(x=>(x.found||t0)>=cut),recruiters:old.recruiters||[]});
+const mg=mergeD(parts);mg.jobs.forEach(x=>{x.found=x.found||fm.get(x.id)||t0});
+D={scanned_at:by.length?new Date().toISOString():(base&&base.scanned_at)||new Date().toISOString(),by:by.length?'cette appli ('+by.join(' + ')+')':(base&&base.by)||'',zone:zoneOf(),jobs:mg.jobs,recruiters:mg.recruiters,errors:[...errs,...((base&&base.errors)||[])],embedded:!by.length&&!!(base&&base.embedded)};
+done(by.length>0)}
+$('#scanSave').onclick=()=>{const v=$('#scanUrl').value.trim(),g=$('#groqKey').value.trim();if(v&&!okUrl(v))return flash('Adresse invalide.');if(g&&!/^gsk_/.test(g))return flash('Une clé Groq commence par gsk_.');sc().url=v;sc().key=$('#scanKey').value.trim();sc().gkey=g;sc().gmodel=$('#groqModel').value.trim();save();scan(true)};
 $('#scanNow').onclick=()=>scan(true);
 $('#scanSeen').onclick=()=>{if(!D)return;[...(D.jobs||[]),...(D.recruiters||[])].forEach(x=>{if(!sc().seen.includes(x.id))sc().seen.push(x.id)});save();drawScan()};
 document.addEventListener('click',e=>{const c=e.target.closest('[data-sid]');if(!c||!D)return;
@@ -455,12 +557,11 @@ $('#mPre').checked=!!S.mail.pre;
 $('#mPre').onchange=e=>{S.mail.pre=e.target.checked;S.cfgAt=Date.now();save();draw();flash(S.mail.pre?'Les liens e-mail ouvrent un message prérempli.':'Les liens e-mail ouvrent un message vide.')};
 const mails=()=>[...new Set(VIS.filter(i=>i.st!=='ko').flatMap(i=>String(i.c||'').match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g)||[]).map(m=>m.toLowerCase()))];
 $('#bccGo').onclick=()=>{const m=mails();if(!m.length)return flash('Aucune adresse dans les pistes affichées.');
-flash('Message en copie cachée vers '+m.length+' adresse'+(m.length>1?'s':'')+' (pistes affichées, hors « Sans suite »).');
-location.href='mailto:?bcc='+m.join(',')+'&subject='+encodeURIComponent(S.mail.subj)+'&body='+encodeURIComponent(S.mail.body.replace(/\r?\n/g,'\r\n'))};
+openMail(m,S.mail.subj,S.mail.body,null)};
 $('#bccCopy').onclick=async()=>{const m=mails();if(!m.length)return flash('Aucune adresse dans les pistes affichées.');
 try{await navigator.clipboard.writeText(m.join(', '));flash(m.length+' adresse(s) copiée(s).')}catch(e){flash('Copie impossible : '+m.join(', '))}};
-$('#mSave').onclick=()=>{S.mail={subj:$('#mSub').value.trim(),body:$('#mBody').value,pre:!!S.mail.pre};S.cfgAt=Date.now();save();draw();flash('Modèle enregistré.')};
-$('#mReset').onclick=()=>{if(!confirm('Rétablir le modèle d’origine ?'))return;S.mail={subj:MAIL0.subj,body:MAIL0.body,pre:!!S.mail.pre};S.cfgAt=Date.now();$('#mSub').value=S.mail.subj;$('#mBody').value=S.mail.body;save();draw();flash('Modèle d’origine rétabli.')};
+$('#mSave').onclick=()=>{S.mail={subj:$('#mSub').value.trim(),body:$('#mBody').value,pre:!!S.mail.pre,rsubj:$('#rSub').value.trim(),rbody:$('#rBody').value};S.cfgAt=Date.now();save();draw();flash('Modèle enregistré.')};
+$('#mReset').onclick=()=>{if(!confirm('Rétablir le modèle d’origine ?'))return;S.mail={subj:MAIL0.subj,body:MAIL0.body,pre:!!S.mail.pre};S.cfgAt=Date.now();$('#mSub').value=S.mail.subj;$('#mBody').value=S.mail.body;fillR();save();draw();flash('Modèle d’origine rétabli.')};
 $('#mCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#mBody').value);flash('Message copié.')}catch(e){$('#mBody').select();flash('Copie impossible : le texte est sélectionné, copie-le à la main.')}};
 const OFF=[10,25,40];
 const addD=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
@@ -497,12 +598,28 @@ const show=v=>{$('#vR').hidden=v!=='R';$('#vS').hidden=v!=='S';document.querySel
 document.querySelectorAll('.tabs [data-v]').forEach(b=>b.onclick=()=>show(b.dataset.v));
 $('#bell').onclick=()=>show('S');
 $('#mx').onchange=e=>{S.maxBcc=Math.min(50,Math.max(1,+e.target.value||15));S.cfgAt=Date.now();save();drawS()};
+const fillR=()=>{$('#rSub').value=S.mail.rsubj||MR.subj;$('#rBody').value=S.mail.rbody||MR.body(1)};
+fillR();
+let MROW=null;
+function mdLinks(){const b=$('#mdBcc').value.replace(/\s/g,''),s=$('#mdSub').value,t=$('#mdBody').value,e=encodeURIComponent;
+$('#mdGm').href='https://mail.google.com/mail/?view=cm&fs=1&bcc='+e(b)+'&su='+e(s)+'&body='+e(t);
+$('#mdOl').href='https://outlook.office.com/mail/deeplink/compose?bcc='+e(b)+'&subject='+e(s)+'&body='+e(t)}
+function openMail(m,s,b,row){MROW=row||null;$('#mdBcc').value=m.join(', ');$('#mdSub').value=s;$('#mdBody').value=b;$('#mdMsg').textContent='';
+$('#mdInfo').textContent=m.length+' destinataire'+(m.length>1?'s':'')+' en copie cachée : aucun ne voit les adresses des autres. Modifie le message si besoin, puis envoie-le.';
+$('#mdSent').hidden=!row;mdLinks();const d=$('#mailDlg');d.showModal?d.showModal():d.setAttribute('open','')}
+$('#mdSub').oninput=$('#mdBody').oninput=mdLinks;
+$('#mdMail').onclick=()=>{location.href='mailto:?bcc='+$('#mdBcc').value.replace(/\s/g,'')+'&subject='+encodeURIComponent($('#mdSub').value)+'&body='+encodeURIComponent($('#mdBody').value.replace(/\r?\n/g,'\r\n'))};
+const cpy=async(t,ok)=>{try{await navigator.clipboard.writeText(t);$('#mdMsg').textContent=ok}catch(e){$('#mdMsg').textContent='Copie impossible : sélectionne le texte à la main.'}};
+$('#mdCopyB').onclick=()=>cpy($('#mdBcc').value.replace(/\s/g,'').replace(/,/g,', '),'Adresses copiées : colle-les dans le champ Cci.');
+$('#mdCopyM').onclick=()=>cpy($('#mdSub').value+'\n\n'+$('#mdBody').value,'Message copié.');
+const closeD=()=>{const d=$('#mailDlg');d.close?d.close():d.removeAttribute('open')};
+$('#mdClose').onclick=closeD;
+function markSent(r){if(!r||!confirm('Marquer ces '+r.L.length+' envoi(s) comme envoyé(s) ?'))return;
+mut(()=>r.L.forEach(i=>{const it=S.items.find(x=>x.id===i.id);if(!it)return;it.m=Date.now();it.d=today();if(r.type==='c'){it.st='env';it.sd=today();it.rl=0}else it.rl=(it.rl||0)+1}))}
+$('#mdSent').onclick=()=>{const r=MROW;closeD();markSent(r)};
 $('#bcc').onclick=$('#due').onclick=e=>{const p=e.target.dataset.prep,o=e.target.dataset.ok;
-if(p!=null){const r=BROWS[p],m=[...new Set(r.L.flatMap(emails))];const s=r.type==='c'?S.mail.subj:MR.subj,b=r.type==='c'?S.mail.body:MR.body(r.k);
-flash('Message en copie cachée vers '+m.length+' adresse(s). Après l’envoi, clique sur « Envoyé ».');
-location.href='mailto:?bcc='+m.join(',')+'&subject='+encodeURIComponent(s)+'&body='+encodeURIComponent(b.replace(/\r?\n/g,'\r\n'))}
-if(o!=null){const r=BROWS[o];if(!confirm('Marquer ces '+r.L.length+' envoi(s) comme envoyé(s) ?'))return;
-mut(()=>r.L.forEach(i=>{const it=S.items.find(x=>x.id===i.id);it.m=Date.now();it.d=today();if(r.type==='c'){it.st='env';it.sd=today();it.rl=0}else it.rl=(it.rl||0)+1}))}};
+if(p!=null){const r=BROWS[p],m=[...new Set(r.L.flatMap(emails))];openMail(m,r.type==='c'?S.mail.subj:(S.mail.rsubj||MR.subj),r.type==='c'?S.mail.body:(S.mail.rbody||MR.body(r.k)),r)}
+if(o!=null)markSent(BROWS[o])};
 const liveUrl=()=>'https://labonnealternance.apprentissage.beta.gouv.fr/recherche-emploi?radius='+$('#liveR').value+'&romes=J1504&scope=all&lat=48.1173&lon=-1.6778&caller=radar-ibode';
 const liveSet=()=>{$('#liveOpen').href=liveUrl();if($('#liveBox').open&&$('#liveFrame').getAttribute('src')!==liveUrl())$('#liveFrame').src=liveUrl()};
 $('#liveBox').ontoggle=liveSet;$('#liveR').onchange=liveSet;
@@ -531,7 +648,11 @@ note:'Annonce Hublo · '+k+(d?' · '+d:'')+($('#hno').value.trim()?'. '+$('#hno'
 ['#hn','#ht','#hv','#hd','#hu','#hno'].forEach(s=>$(s).value='');flash('Annonce Hublo ajoutée au suivi.')};
 $('#scanZone').value=zoneOf();renderLinks();
 $('#scanZone').onchange=e=>{sc().zone=e.target.value;sc().cache=null;sc().last=0;save();renderLinks();scan(true)};
-draw();scan(false);
+const topB=$('#top'),onScroll=()=>topB.classList.toggle('on',(window.scrollY||document.documentElement.scrollTop)>400);
+addEventListener('scroll',onScroll,{passive:true});onScroll();
+topB.onclick=()=>window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+draw();if(sc().cache){D=sc().cache;drawScan()}
+(SY.k&&SY.b?Promise.race([syncNow(true),new Promise(r=>setTimeout(r,8000))]):Promise.resolve()).then(()=>scan(false));
 </script>
 </body>
 </html>
