@@ -213,10 +213,14 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <button id="undo" type="button">Annuler</button>
 <button id="bccGo" type="button">✉ Écrire en Cci</button>
 <button id="bccCopy" type="button">Copier les adresses</button>
-<button id="exp" type="button">Exporter (synchro)</button>
-<button id="impb" type="button">Importer (synchro)</button>
+<button id="exp" type="button">Secours : exporter un fichier</button>
+<button id="impb" type="button">Secours : importer un fichier</button>
 <input id="imp" type="file" accept=".json,application/json" hidden>
 </div>
+<details class="ad" id="syncBox"><summary>☁ Synchro en ligne entre appareils</summary>
+<p class="src">Même clé JSONBin sur chaque appareil. Premier appareil : laisse l’ID vide, un bin privé est créé et son ID s’affiche. Deuxième appareil : même clé + cet ID. Ensuite tout se synchronise seul (ouverture, retour sur l’appli, après chaque modification). Fusion sans écrasement.</p>
+<div class="bar"><input id="syK" type="password" autocomplete="off" placeholder="Clé JSONBin (Master Key)" aria-label="Clé JSONBin"><input id="syB" autocomplete="off" placeholder="ID du bin (vide = en créer un)" aria-label="ID du bin"><button id="syGo" type="button">Synchroniser</button></div>
+<p class="meta" id="syS"></p></details>
 <div id="msg" role="status"></div>
 <p class="empty" id="count"></p>
 <div class="grid" id="grid"></div>
@@ -289,8 +293,9 @@ s.mail=s.mail||{subj:MAIL0.subj,body:MAIL0.body};
 s.scan=s.scan||{url:'',seen:[],hide:[]};
 s.del=s.del||{};
 return s};
+const SYK='radar-ibode-sync-cfg';let SY={},syBusy=false,syTm=0,syLast=0;try{SY=JSON.parse(localStorage.getItem(SYK)||'{}')}catch(e){}
 let S=load();
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){flash('Sauvegarde locale impossible : exporte un fichier de secours.')}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){flash('Sauvegarde locale impossible : exporte un fichier de secours.')}syncSoon()};
 const flash=m=>{$('#msg').textContent=m;$('#msg2').textContent=m};
 function mut(fn){S.hist.push(JSON.stringify(S.items));if(S.hist.length>20)S.hist.shift();fn();save();draw()}
 const okUrl=u=>/^https?:\/\//i.test(u)?u:'';
@@ -343,6 +348,32 @@ try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.shar
 const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);flash('Fichier de synchro exporté : importe-le sur l’autre appareil.')};
 $('#impb').onclick=()=>$('#imp').click();
 $('#imp').onchange=async e=>{try{const n=applyImport(JSON.parse(await e.target.files[0].text()));flash('Synchro fusionnée : '+n+' pistes lues. Rien n’est écrasé sauf si le fichier est plus récent ; le modèle de mail suit le plus récent.')}catch(err){flash('Fichier non reconnu.')}e.target.value=''};
+/* Synchro en ligne (JSONBin) : fusion via applyImport, jamais d'écrasement */
+$('#syK').value=SY.k||'';$('#syB').value=SY.b||'';if(!SY.k)$('#syncBox').open=true;
+const syMsg=t=>{$('#syS').textContent=t};
+const sySig=()=>JSON.stringify([S.items,S.del,S.seen,S.scan.seen,S.scan.hide,S.mail,S.maxBcc]);
+const syNz=o=>{const c={...o};delete c.at;return JSON.stringify(c)};
+function syncSoon(){if(syBusy||!SY.k||!SY.b)return;clearTimeout(syTm);syTm=setTimeout(()=>syncNow(true),4000)}
+async function syncNow(quiet){
+if(syBusy)return;const k=$('#syK').value.trim(),b0=$('#syB').value.trim();
+if(!k){if(!quiet)flash('Colle ta clé JSONBin (Master Key) pour synchroniser.');return}
+syBusy=true;syMsg('Synchronisation…');
+const api='https://api.jsonbin.io/v3/b',H={'X-Master-Key':k};
+const call=async(u,o)=>{const r=await fetch(u,o);let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(r.status+' '+(j.message||''));return j};
+try{let b=b0,same=false;
+if(b){const p=await call(api+'/'+b+'/latest',{headers:{...H,'X-Bin-Meta':'false'}});
+if(p&&Array.isArray(p.items)){const s0=sySig(),h0=S.hist.slice();applyImport(p);if(sySig()===s0){S.hist=h0;save()}same=syNz(p)===syNz(buildExport())}}
+const body=JSON.stringify(buildExport());if(body.length>95000)throw new Error('données trop volumineuses (limite gratuite JSONBin : 100 ko)');
+if(!b){const j=await call(api,{method:'POST',headers:{...H,'Content-Type':'application/json','X-Bin-Private':'true','X-Bin-Name':'radar-ibode'},body});b=j.metadata.id;$('#syB').value=b}
+else if(!same)await call(api+'/'+b,{method:'PUT',headers:{...H,'Content-Type':'application/json'},body});
+SY={k,b};localStorage.setItem(SYK,JSON.stringify(SY));syLast=Date.now();
+syMsg('✓ Synchronisé le '+new Date().toLocaleString('fr-FR')+(b0?'':' · ID du bin à saisir sur l’autre appareil : '+b));
+if(!quiet||!b0)flash(b0?'Synchro en ligne terminée.':'Bin créé. Sur l’autre appareil : même clé + cet ID : '+b)}
+catch(e){syMsg('✗ '+e.message);if(!quiet)flash('Synchro en ligne impossible : '+e.message)}
+syBusy=false}
+$('#syGo').onclick=()=>syncNow(false);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SY.k&&SY.b&&Date.now()-syLast>60000)syncNow(true)});
+if(SY.k&&SY.b)setTimeout(()=>syncNow(true),800);
 $('#at').innerHTML=Object.entries(TY).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');
 $('#ft').innerHTML='<option value="">Tous les types</option>'+$('#at').innerHTML;
 const j=Math.ceil((new Date('2027-09-01')-new Date())/864e5);
@@ -452,20 +483,21 @@ $('#stats').innerHTML=stat(cand.length,'Candidatures','#10282b')+stat(I.filter(i
 const mx=Math.max(1,...ST.map(([k])=>I.filter(i=>i.st===k).length));
 $('#dist').innerHTML=ST.map(([k,l])=>{const n=I.filter(i=>i.st===k).length;return `<div class="dr"><span>${l}</span><i style="width:${Math.round(n/mx*100)}%"></i><em>${n}</em></div>`}).join('');
 $('#dueH').textContent='🔔 Relances à faire ('+due.length+')';$('#bell').textContent='🔔 '+due.length;
-$('#due').innerHTML=due.map(x=>`<div class="ln"><b>${esc(x.i.n)}</b> · Relance ${x.r.k} (J+${x.r.off}) · prévue le ${frD(x.r.at)}${emails(x.i).length?'':' · <i>pas d’adresse e-mail</i>'}</div>`).join('')||'<p class="empty">Rien à relancer aujourd’hui 🎉</p>';
 const GR=new Map();[...due,...soon].forEach(x=>{if(!emails(x.i).length)return;const key=x.r.k+'|'+x.r.at;if(!GR.has(key))GR.set(key,{k:x.r.k,off:x.r.off,at:x.r.at,L:[]});GR.get(key).L.push(x.i)});
 const rows=[];const first=I.filter(i=>i.st==='con'&&emails(i).length);
 chunk(first).forEach((c,j,a)=>rows.push({type:'c',title:'Candidature initiale',sub:'à contacter'+(a.length>1?' · lot '+(j+1)+'/'+a.length:''),L:c}));
-[...GR.values()].sort((a,b)=>a.at.localeCompare(b.at)||a.k-b.k).forEach(g=>chunk(g.L).forEach((c,j,a)=>rows.push({type:'r',k:g.k,title:'Relance '+g.k+' (J+'+g.off+')',sub:'prévue le '+frD(g.at)+(g.at<=t?' · à envoyer':'')+(a.length>1?' · lot '+(j+1)+'/'+a.length:''),L:c})));
+[...GR.values()].sort((a,b)=>a.at.localeCompare(b.at)||a.k-b.k).forEach(g=>chunk(g.L).forEach((c,j,a)=>rows.push({type:'r',k:g.k,at:g.at,title:'Relance '+g.k+' (J+'+g.off+')',sub:'prévue le '+frD(g.at)+(g.at<=t?' · à envoyer':'')+(a.length>1?' · lot '+(j+1)+'/'+a.length:''),L:c})));
 BROWS=rows;
-$('#bcc').innerHTML=rows.map((r,n)=>`<div class="ln g"><div><b>${r.title}</b> · ${r.sub} <span class="tag">${r.L.length} dest.</span><div class="meta">${esc(r.L.map(i=>i.n).join(', '))}</div></div><div class="act"><button type="button" data-prep="${n}">✉ Préparer</button><button type="button" data-ok="${n}">✓ Envoyé</button></div></div>`).join('')||'<p class="empty">Aucun envoi groupé à prévoir.</p>';
+const rowH=(r,n)=>`<div class="ln g"><div><b>${r.title}</b> · ${r.sub} <span class="tag">${r.L.length} dest.</span><div class="meta">${esc(r.L.map(i=>i.n).join(', '))}</div></div><div class="act"><button type="button" data-prep="${n}">✉ Préparer</button><button type="button" data-ok="${n}">✓ Envoyé</button></div></div>`;
+$('#bcc').innerHTML=rows.map(rowH).join('')||'<p class="empty">Aucun envoi groupé à prévoir.</p>';
+$('#due').innerHTML=due.filter(x=>!emails(x.i).length).map(x=>`<div class="ln"><b>${esc(x.i.n)}</b> · Relance ${x.r.k} (J+${x.r.off}) · prévue le ${frD(x.r.at)} · <i>pas d’adresse e-mail</i></div>`).join('')+rows.map((r,n)=>r.type==='r'&&r.at<=t?rowH(r,n):'').join('')||'<p class="empty">Rien à relancer aujourd’hui 🎉</p>';
 $('#soon').innerHTML=soon.map(x=>`<div class="ln">${frD(x.r.at)} · <b>${esc(x.i.n)}</b> — R${x.r.k} (J+${x.r.off})</div>`).join('')||'<p class="empty">Rien dans les 30 prochains jours.</p>';
 $('#mx').value=S.maxBcc||15}
 const show=v=>{$('#vR').hidden=v!=='R';$('#vS').hidden=v!=='S';document.querySelectorAll('.tabs [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))};
 document.querySelectorAll('.tabs [data-v]').forEach(b=>b.onclick=()=>show(b.dataset.v));
 $('#bell').onclick=()=>show('S');
 $('#mx').onchange=e=>{S.maxBcc=Math.min(50,Math.max(1,+e.target.value||15));S.cfgAt=Date.now();save();drawS()};
-$('#bcc').onclick=e=>{const p=e.target.dataset.prep,o=e.target.dataset.ok;
+$('#bcc').onclick=$('#due').onclick=e=>{const p=e.target.dataset.prep,o=e.target.dataset.ok;
 if(p!=null){const r=BROWS[p],m=[...new Set(r.L.flatMap(emails))];const s=r.type==='c'?S.mail.subj:MR.subj,b=r.type==='c'?S.mail.body:MR.body(r.k);
 flash('Message en copie cachée vers '+m.length+' adresse(s). Après l’envoi, clique sur « Envoyé ».');
 location.href='mailto:?bcc='+m.join(',')+'&subject='+encodeURIComponent(s)+'&body='+encodeURIComponent(b.replace(/\r?\n/g,'\r\n'))}

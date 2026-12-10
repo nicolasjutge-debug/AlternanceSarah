@@ -1,6 +1,6 @@
 # Radar alternance IBODE : scan quotidien automatique (gratuit)
 
-Le scan ne tourne pas dans ton navigateur : c'est GitHub qui le lance chaque jour, puis range le résultat dans `offres.json` **et dans `index.html`** (une copie des offres est intégrée à la page). L'appli lit `offres.json` à l'ouverture et, s'il est introuvable (page ouverte en local, hors ligne), utilise la copie intégrée. Aucune clé n'est collée dans la page.
+Le scan ne tourne pas dans ton navigateur : c'est GitHub qui le lance chaque jour, puis range le résultat dans `offres.json` **et dans `index.html`** (une copie des offres est intégrée à la page). L'appli lit `offres.json` à l'ouverture et, s'il est introuvable (page ouverte en local, hors ligne), utilise la copie intégrée. La clé Groq ne se colle jamais dans la page (elle reste dans les secrets GitHub). Seul le jeton facultatif La bonne alternance peut être saisi dans le champ « Clé API » de « Scan quotidien » (stocké sur l'appareil, jamais synchronisé).
 
 ## Mise en place (une seule fois)
 1. Crée un compte GitHub, puis un **nouveau dépôt public dédié à ce radar** (ex. `radar-ibode`), distinct de celui du radar BTS.
@@ -10,7 +10,7 @@ Le scan ne tourne pas dans ton navigateur : c'est GitHub qui le lance chaque jou
    - Sur console.groq.com > API Keys > « Create API Key », nom `radar-ibode`. Copie-la une seule fois.
    - Dans le dépôt : Settings > Secrets and variables > Actions > « New repository secret », nom **`IBODE_GROQ_KEY`**, valeur = la clé.
    - Facultatif, en plus : jeton gratuit de l'API La bonne alternance (api.apprentissage.beta.gouv.fr), secret **`IBODE_LBA_TOKEN`**.
-   - Une seule des deux clés suffit. Ne colle jamais une clé dans l'appli ni dans une conversation.
+   - Une seule des deux clés suffit. Ne colle jamais la clé Groq dans l'appli ni dans une conversation.
    - Variable facultative `GROQ_MODEL` (onglet « Variables ») : nom du modèle Groq avec recherche web, si le modèle par défaut (`groq/compound`) est refusé.
 5. Onglet Actions > « Scan offres IBODE » > « Run workflow » pour tester tout de suite. Ensuite le scan se relance seul chaque jour.
 
@@ -29,7 +29,10 @@ Le scan ne tourne pas dans ton navigateur : c'est GitHub qui le lance chaque jou
 - GitHub peut désactiver les workflows planifiés d'un dépôt resté inactif longtemps : si le scan s'arrête, réactive-le dans l'onglet Actions.
 - Tes pistes et statuts restent dans ton navigateur ; seul `offres.json` (offres publiques) est dans le dépôt.
 
-## Synchro entre appareils (fichier JSON)
-- **Exporter (synchro)** crée `radar-ibode-sync.json` : pistes, statuts, dates d'envoi et relances, suppressions, modèle de mail, « max / mail », offres vues ou masquées. La clé API n'y figure jamais. Sur téléphone, le menu de partage s'ouvre : enregistre le fichier dans Fichiers (iCloud Drive) ou envoie-le.
-- **Importer (synchro)** fusionne sans rien écraser : pour chaque piste, la version la plus récente gagne ; les suppressions se propagent ; le modèle de mail suit la modification la plus récente. Les anciens fichiers de sauvegarde restent lisibles.
-- Marche à suivre : exporter sur l'appareil où tu as modifié, importer sur l'autre, dans les deux sens quand les deux ont bougé.
+## Synchro en ligne entre appareils (JSONBin)
+1. Sur jsonbin.io (compte gratuit) > API Keys : copie la **Master Key**. N'utilise **pas** le bin du radar BTS : le radar IBODE crée le sien.
+2. Premier appareil : dans « ☁ Synchro en ligne », colle la clé, laisse l'ID vide, « Synchroniser ». Un bin privé est créé et son **ID** s'affiche.
+3. Autre appareil : colle la même clé et cet ID, « Synchroniser ».
+4. Ensuite la synchro est automatique : à l'ouverture, au retour sur l'appli et 4 s après chaque modification. Pistes, statuts, dates d'envoi, relances, suppressions, modèle de mail et « max / mail » sont fusionnés : la version la plus récente de chaque piste gagne, rien n'est écrasé. Les clés ne figurent jamais dans les données synchronisées.
+5. Limite du palier gratuit JSONBin : 100 ko par bin (largement suffisant pour les pistes).
+- Les boutons « Secours : exporter / importer un fichier » restent disponibles en dépannage.
