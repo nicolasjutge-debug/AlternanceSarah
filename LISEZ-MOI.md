@@ -9,10 +9,10 @@ L'API La bonne alternance n'accepte les appels depuis un navigateur que pour son
 Les erreurs Groq affichent maintenant le modèle envoyé et le message renvoyé par Groq.
 
 ## Modèle Groq (v9)
-Groq a retiré `groq/compound` et `groq/compound-mini` le 21/09/2026 (erreur 404). Comme le radar BTS, l'appli et le scan GitHub utilisent `openai/gpt-oss-20b` avec l'outil `browser_search`, et se replient sur `openai/gpt-oss-120b` si la requête est trop volumineuse (413). Un ancien nom de modèle resté dans le champ « Modèle Groq » est ignoré. Pour séparer le quota de celui du BTS, saisis `openai/gpt-oss-120b` dans ce champ.
+Groq a retiré `groq/compound` et `groq/compound-mini` le 21/09/2026 (erreur 404). Comme le radar BTS, l'appli et le scan GitHub utilisent `openai/gpt-oss-20b` avec l'outil `browser_search`, et se replient sur `openai/gpt-oss-120b` si la requête est trop volumineuse (413). L'appli n'a plus de champ pour le modèle : il est fixe (le scan GitHub garde sa variable facultative `GROQ_MODEL`).
 
 ## Clé Groq : directement dans l'appli (comme le radar BTS)
-Dans « Scan quotidien », colle ta clé Groq (`gsk_…`) sur la ligne « Clé Groq », puis « Enregistrer ». Les clés restent sur l'appareil (jamais dans la synchro ni dans les fichiers de secours). Au premier lancement de la journée, l'appli interroge Groq (6 recherches web) puis fusionne le résultat avec les offres du scan GitHub. « Scanner maintenant » relance à la demande. Le champ « Modèle Groq » sert si `openai/gpt-oss-20b` est refusé ou si tu veux séparer le quota de celui du radar BTS (voir plus bas).
+Dans « Scan quotidien », colle ta clé Groq (`gsk_…`) sur la ligne « Clé Groq », puis « Enregistrer ». Les clés restent sur l'appareil (jamais dans la synchro ni dans les fichiers de secours). Au premier lancement de la journée, l'appli interroge Groq (6 recherches web) puis fusionne le résultat avec les offres du scan GitHub. « Scanner maintenant » relance à la demande. Un seul scan tourne à la fois : pendant un scan, « Enregistrer », « Scanner maintenant » et la zone sont grisés. Si Groq demande d'attendre, le décompte (calculé sur l'heure réelle) indique la recherche en cours et le numéro d'essai ; Groq peut imposer une pause plus longue à chaque essai (quota par minute).
 Le scan GitHub (secrets IBODE_GROQ_KEY / IBODE_LBA_TOKEN) devient facultatif : il ne sert que pour un scan chaque jour appli fermée.
 
 ## Deux appareils : ce qui se synchronise
