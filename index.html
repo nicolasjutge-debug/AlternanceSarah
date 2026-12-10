@@ -115,7 +115,7 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <div class="lba" id="lbaMain"></div>
 <details class="ad" id="liveBox"><summary>Aperçu en direct sans clé (La bonne alternance)</summary>
 <div class="bar" style="margin:8px 0"><label>Rayon autour de Rennes <select id="liveR"><option>30</option><option selected>60</option><option>100</option><option>200</option></select> km</label> <a target="_blank" rel="noopener" id="liveOpen" href="#">Ouvrir dans un nouvel onglet</a></div>
-<p class="src">Affiche en direct les offres d’infirmier de bloc, partenaires compris. Cet aperçu ne détecte pas les nouveautés et ne remplit pas le suivi : pour cela, ajoute la clé API. Il est limité à un rayon autour de Rennes, la France entière n’y est pas disponible. Si le cadre reste vide, utilise « Ouvrir dans un nouvel onglet ».</p>
+<p class="src">Affiche en direct les offres d’infirmier de bloc, partenaires compris. Cet aperçu ne détecte pas les nouveautés et ne remplit pas le suivi : pour cela, renseigne la clé Groq (section « Scan quotidien »). Il est limité à un rayon autour de Rennes, la France entière n’y est pas disponible. Si le cadre reste vide, utilise « Ouvrir dans un nouvel onglet ».</p>
 <iframe id="liveFrame" title="La bonne alternance : offres IBODE" style="width:100%;height:640px;border:0;border-radius:12px;background:#fff"></iframe>
 </details>
 <p class="src">Sites des établissements (recherche Google limitée à leur site) :</p>
@@ -132,8 +132,8 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <div class="scanbox">
 <p class="meta" id="scanInfo"></p>
 <p class="src" id="scanDiag" style="white-space:pre-line"></p>
+<p class="src"><b>Clé Groq</b> (recherche web des offres, gardée sur cet appareil) : <b id="groqSt">à remplir</b></p>
 <div class="bar">
-<input id="scanKey" type="password" autocomplete="off" placeholder="Clé API (stockée sur cet appareil)" aria-label="Clé API La bonne alternance">
 <input id="groqKey" type="password" autocomplete="off" placeholder="Clé Groq (gsk_…) : recherche web" aria-label="Clé Groq">
 <input id="groqModel" autocomplete="off" placeholder="Modèle Groq (vide = openai/gpt-oss-20b)" aria-label="Modèle Groq">
 <input id="scanUrl" type="url" placeholder="Option : adresse de offres.json (scan quotidien)" aria-label="Adresse du fichier d’offres">
@@ -143,9 +143,8 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <button id="scanSeen" type="button">Tout marquer comme vu</button>
 </div>
 <details class="ad" id="ghBox"><summary>Option : scan chaque jour sur GitHub, même appli fermée (envoyer mes clés)</summary>
-<p class="src">Le scan quotidien tourne sur GitHub et lit des secrets chiffrés du dépôt, pas les champs de l’appli. Cette fonction les crée pour toi (IBODE_GROQ_KEY, IBODE_LBA_TOKEN), chiffrés dans ton navigateur avant l’envoi. Il faut un jeton GitHub « fine-grained » limité à ce seul dépôt, avec Secrets et Actions en lecture/écriture. Jeton et clé Groq ne sont pas conservés.</p>
+<p class="src">Le scan quotidien tourne sur GitHub et lit des secrets chiffrés du dépôt, pas les champs de l’appli. Cette fonction crée pour toi le secret IBODE_GROQ_KEY avec la clé de la ligne « Clé Groq », chiffrée dans ton navigateur avant l’envoi. Il faut un jeton GitHub « fine-grained » limité à ce seul dépôt, avec Secrets et Actions en lecture/écriture. Le jeton n’est pas conservé.</p>
 <div class="bar"><input id="ghRepo" autocomplete="off" placeholder="compte/dépôt" aria-label="Dépôt GitHub"><input id="ghTok" type="password" autocomplete="off" placeholder="Jeton GitHub (github_pat_…)" aria-label="Jeton GitHub"></div>
-<div class="bar"><input id="ghGroq" type="password" autocomplete="off" placeholder="Clé Groq (gsk_…)" aria-label="Clé Groq"><label><input id="ghLba" type="checkbox" checked> envoyer aussi la « Clé API » La bonne alternance ci-dessus</label></div>
 <div class="bar"><button id="ghSend" type="button">Envoyer les clés (chiffrées)</button><button id="ghRun" type="button">Lancer le scan maintenant</button></div>
 <p class="src">Sans jeton : <a href="https://console.groq.com/keys" target="_blank" rel="noopener">1. créer la clé Groq</a> · <a id="ghL2" href="#" target="_blank" rel="noopener">2. créer le secret IBODE_GROQ_KEY</a> · <a id="ghL3" href="#" target="_blank" rel="noopener">3. lancer le scan</a></p>
 <p class="meta" id="ghS"></p></details>
@@ -426,13 +425,13 @@ const res=await fetch('https://api.github.com/repos/'+r+path,{...o,headers:{Auth
 let j={};try{j=await res.json()}catch(e){}
 if(!res.ok)throw new Error(res.status+' '+(res.status===401?'jeton refusé ou expiré':res.status===403||res.status===404?'droits insuffisants (Secrets et Actions en lecture/écriture sur ce dépôt) ou dépôt introuvable':j.message||''));return j}
 $('#ghSend').onclick=async()=>{const b=$('#ghSend');b.disabled=true;
-try{const g=$('#ghGroq').value.trim()||$('#groqKey').value.trim(),l=$('#ghLba').checked?$('#scanKey').value.trim():'';
-if(!g&&!l)throw new Error('saisis la clé Groq (ou la clé La bonne alternance dans « Clé API »)');
+try{const g=$('#groqKey').value.trim();
+if(!g)throw new Error('remplis d’abord la ligne « Clé Groq » ci-dessus');
 if(g&&!/^gsk_\w+/.test(g))throw new Error('une clé Groq commence par gsk_');
 ghMsg('Chiffrement et envoi…');const pk=await gh('/actions/secrets/public-key');await loadNacl();const ok=[];
-for(const [nom,val] of [['IBODE_GROQ_KEY',g],['IBODE_LBA_TOKEN',l]]){if(!val)continue;
+for(const [nom,val] of [['IBODE_GROQ_KEY',g]]){if(!val)continue;
 await gh('/actions/secrets/'+nom,{method:'PUT',body:JSON.stringify({encrypted_value:sealBox(val,pk.key),key_id:pk.key_id})});ok.push(nom)}
-localStorage.setItem(GHK,$('#ghRepo').value.trim());$('#ghGroq').value='';
+localStorage.setItem(GHK,$('#ghRepo').value.trim());
 ghMsg('✓ Secret(s) créé(s) dans le dépôt : '+ok.join(', ')+'. Lance maintenant le scan.')}
 catch(e){ghMsg('✗ '+e.message)}b.disabled=false};
 $('#ghRun').onclick=async()=>{try{const d=(await gh('')).default_branch||'main';await gh('/actions/workflows/scan.yml/dispatches',{method:'POST',body:JSON.stringify({ref:d})});ghMsg('✓ Scan lancé. Compte 3 à 5 minutes, puis rouvre l’appli : les offres se mettent à jour.')}catch(e){ghMsg('✗ '+e.message)}};
@@ -510,10 +509,11 @@ const QG=[
 const PG=q=>`Date du jour : ${today()}.\nRecherche sur le web : ${q}.\nNe retiens que des annonces actuelles et réelles que tu as trouvées, avec leur lien direct (https). N'invente rien.\nRéponds uniquement par un tableau JSON, sans texte autour, de la forme :\n[{"title":"…","company":"…","city":"…","url":"https://…","published":"AAAA-MM-JJ ou vide","source":"site où tu l'as vue"}]\nSi tu ne trouves rien, réponds [].`;
 const GM_DEF='openai/gpt-oss-20b',GM_ALT='openai/gpt-oss-120b',LIGHT=' Une seule recherche, sans ouvrir de page.';
 const GMODEL=()=>{const m=(sc().gmodel||'').trim();return!m||/^(groq\/)?compound/i.test(m)?GM_DEF:m};
+const attente=async(sec,txt)=>{for(let r=sec;r>0;r--){$('#scanInfo').textContent=txt+' nouvel essai dans '+r+' s';await new Promise(z=>setTimeout(z,1000))}};
 async function groqQ(q){const key=sc().gkey;let model=GMODEL(),light=false,w=0,n413=0;
 for(let t=0;t<6;t++){const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,temperature:.3,max_completion_tokens:light?1400:2048,reasoning_effort:'low',tool_choice:'required',tools:[{type:'browser_search'}],messages:[{role:'user',content:PG(q)+(light?LIGHT:'')}]})});
 if(r.status===413){if(++n413<3){light=true;if(n413===2)model=GM_ALT;await new Promise(z=>setTimeout(z,1200));continue}throw new Error('Groq : requête trop volumineuse (413)')}
-if(r.status===429||r.status>=500){if(++w<3){$('#scanInfo').textContent='Groq demande d’attendre (limite atteinte)… nouvel essai dans '+w*12+' s';await new Promise(z=>setTimeout(z,w*12000));continue}throw new Error('Groq : quota atteint (429)')}
+if(r.status===429||r.status>=500){if(++w<=5){let d=+r.headers.get('retry-after')||0;if(!d){try{const mm=String(((await r.json()).error||{}).message||'').match(/try again in (?:(\d+)m)?\s*([\d.]+)s/i);if(mm)d=Math.ceil((+(mm[1]||0))*60+ +mm[2])+1}catch{}}await attente(Math.min(90,d||12*w),'Groq demande d’attendre (limite atteinte), essai '+(w+1)+'/6 :');continue}throw new Error('Groq : quota atteint (429)')}
 if(!r.ok){let det='';try{det=String(((await r.json()).error||{}).message||'').slice(0,170)}catch{}throw new Error('Groq HTTP '+r.status+' · modèle « '+model+' »'+(det?' : '+det:'')+(r.status===401?' (clé refusée)':r.status===404||r.status===400?' (change « Modèle Groq » ou laisse-le vide)':''))}
 const txt=String(gp(await r.json(),'choices.0.message.content')||'').replace(/```json/gi,'').replace(/```/g,'');const m=txt.match(/\[[\s\S]*\]/);if(!m)return[];try{const a=JSON.parse(m[0]);return Array.isArray(a)?a:[]}catch{return[]}}
 throw new Error('Groq : quota atteint (429)')}
@@ -533,15 +533,14 @@ const mergeD=parts=>{const jobs=[],rec=[],sj=new Set(),sr=new Set();
 parts.forEach(p=>{(p.jobs||[]).forEach(x=>{const k=normK(x.title+' '+x.company);if(sj.has(x.id)||sj.has(k))return;sj.add(x.id);sj.add(k);jobs.push(x)});(p.recruiters||[]).forEach(x=>{if(sr.has(x.id))return;sr.add(x.id);rec.push(x)})});return{jobs,recruiters:rec}};
 const done=live=>{if(live)sc().last=Date.now();sc().cache=D;save();drawScan()};
 async function scan(force){if(force===true&&SY.k&&SY.b)await Promise.race([syncNow(true),new Promise(r=>setTimeout(r,8000))]);
-$('#scanUrl').value=sc().url||'';$('#scanKey').value=sc().key||'';$('#groqKey').value=sc().gkey||'';$('#groqModel').value=sc().gmodel||'';
-const live=!!(sc().key||sc().gkey);
+$('#scanUrl').value=sc().url||'';delete sc().key;$('#groqKey').value=sc().gkey||'';$('#groqSt').textContent=sc().gkey?'✓ enregistrée sur cet appareil':'à remplir';$('#groqModel').value=sc().gmodel||'';
+const live=!!sc().gkey;
 if(force!==true&&sc().cache&&sc().last&&Date.now()-sc().last<DAY){D=sc().cache;drawScan();return}
 $('#scanInfo').textContent='Scan en cours…';
 const errs=[],parts=[],by=[];let base=null;
 try{base=await scanFile(sc().url||'offres.json')}catch(e){const m=embedded();if(m)base={...m,embedded:true};else errs.push('Aucun fichier offres.json ni offres intégrées ('+e.message+')')}
 const diag=[];
-if(!sc().key&&!sc().gkey)diag.push('Aucune clé saisie (ni Groq, ni La bonne alternance) : seules les offres du fichier sont affichées.');
-if(sc().key)diag.push('La bonne alternance : non interrogée depuis l’appli (l’API n’accepte pas les appels depuis une page web). Elle est lue par le scan GitHub : onglet Actions > Scan offres IBODE > Run workflow.');
+if(!sc().gkey)diag.push('Aucune clé Groq saisie : seules les offres du fichier sont affichées. Remplis la ligne « Clé Groq » puis « Enregistrer ».');
 if(sc().gkey){const g=await scanGroq();errs.push(...g.errs);{const s=g.stat;diag.push('Groq : '+s.ok+'/'+s.total+' recherches abouties (résultats par recherche : '+s.per.join(', ')+'), '+s.raw+' résultat(s) brut(s), '+g.jobs.length+' retenu(s)'+(s.nohttps?', '+s.nohttps+' sans lien https':'')+(s.rej.length?', '+s.rej.length+' écarté(s) hors sujet ('+s.rej.slice(0,3).join(' ; ')+')':'')+'. Modèle : « '+GMODEL()+' ».')}if(g.jobs.length||!g.errs.length){parts.push({jobs:g.jobs});by.push('recherche web Groq')}}
 if(base)parts.push(base);
 diag.push('Fichier d’offres : '+(base?(base.jobs||[]).length+' offre(s)'+(base.embedded?' (copie intégrée à l’appli)':''):'introuvable')+'.');
@@ -551,7 +550,7 @@ if(old&&old.by)parts.push({jobs:(old.jobs||[]).filter(x=>(x.found||t0)>=cut),rec
 const mg=mergeD(parts);mg.jobs.forEach(x=>{x.found=x.found||fm.get(x.id)||t0});
 D={scanned_at:by.length?new Date().toISOString():(base&&base.scanned_at)||new Date().toISOString(),by:by.length?'cette appli ('+by.join(' + ')+')':(base&&base.by)||'',zone:zoneOf(),jobs:mg.jobs,recruiters:mg.recruiters,errors:[...errs,...((base&&base.errors)||[])],diag:[...diag,'Total affiché : '+mg.jobs.length+' offre(s), '+mg.recruiters.length+' recruteur(s).'],embedded:!by.length&&!!(base&&base.embedded)};
 done(by.length>0)}
-$('#scanSave').onclick=()=>{const v=$('#scanUrl').value.trim(),g=$('#groqKey').value.trim();if(v&&!okUrl(v))return flash('Adresse invalide.');if(g&&!/^gsk_/.test(g))return flash('Une clé Groq commence par gsk_.');sc().url=v;sc().key=$('#scanKey').value.trim();sc().gkey=g;sc().gmodel=$('#groqModel').value.trim();save();scan(true)};
+$('#scanSave').onclick=()=>{const v=$('#scanUrl').value.trim(),g=$('#groqKey').value.trim();if(v&&!okUrl(v))return flash('Adresse invalide.');if(g&&!/^gsk_/.test(g))return flash('Une clé Groq commence par gsk_.');sc().url=v;delete sc().key;sc().gkey=g;$('#groqSt').textContent=g?'✓ enregistrée sur cet appareil':'à remplir';sc().gmodel=$('#groqModel').value.trim();save();scan(true)};
 $('#scanNow').onclick=()=>scan(true);
 $('#scanSeen').onclick=()=>{if(!D)return;[...(D.jobs||[]),...(D.recruiters||[])].forEach(x=>{if(!sc().seen.includes(x.id))sc().seen.push(x.id)});save();drawScan()};
 document.addEventListener('click',e=>{const c=e.target.closest('[data-sid]');if(!c||!D)return;
@@ -634,7 +633,7 @@ if(o!=null)markSent(BROWS[o])};
 const liveUrl=()=>'https://labonnealternance.apprentissage.beta.gouv.fr/recherche-emploi?radius='+$('#liveR').value+'&romes=J1504&scope=all&lat=48.1173&lon=-1.6778&caller=radar-ibode';
 const liveSet=()=>{$('#liveOpen').href=liveUrl();if($('#liveBox').open&&$('#liveFrame').getAttribute('src')!==liveUrl())$('#liveFrame').src=liveUrl()};
 $('#liveBox').ontoggle=liveSet;$('#liveR').onchange=liveSet;
-if(!sc().key&&!sc().url)$('#liveBox').open=true;
+if(!sc().gkey&&!sc().url)$('#liveBox').open=true;
 liveSet();
 const SUG=[
 {id:'sg-brest-ecole',t:'ecole',n:'École d’infirmiers de bloc opératoire · CHRU de Brest',v:'Brest',note:'Vérifier si l’apprentissage est ouvert pour la rentrée 2027 et quel employeur signe le contrat.'},

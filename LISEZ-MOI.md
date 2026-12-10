@@ -5,14 +5,14 @@ Sous « Scan quotidien », un encadré de diagnostic détaille chaque source apr
 Un bouton rond « ↑ » apparaît en bas à droite dès que tu as descendu la page (iPhone compris, au-dessus de la barre d'accueil) : il te ramène en haut.
 
 ## La bonne alternance : lue par GitHub, pas par l'appli (v8)
-L'API La bonne alternance n'accepte les appels depuis un navigateur que pour son propre site : depuis une page hébergée ailleurs, Safari répond « Load failed », quelle que soit la clé. L'appli ne l'interroge donc plus. Elle est lue par le scan GitHub (secret `IBODE_LBA_TOKEN`) : onglet Actions > « Scan offres IBODE » > « Run workflow ». Le champ « Clé API » de l'appli sert seulement à créer ce secret (« Envoyer les clés (chiffrées) »).
+L'API La bonne alternance n'accepte les appels depuis un navigateur que pour son propre site : depuis une page hébergée ailleurs, Safari répond « Load failed », quelle que soit la clé. L'appli ne l'interroge donc plus. Elle est lue par le scan GitHub (secret `IBODE_LBA_TOKEN`) : onglet Actions > « Scan offres IBODE » > « Run workflow ». L'appli n'a plus de champ pour cette clé : le secret `IBODE_LBA_TOKEN` se crée à la main sur GitHub (facultatif).
 Les erreurs Groq affichent maintenant le modèle envoyé et le message renvoyé par Groq.
 
 ## Modèle Groq (v9)
 Groq a retiré `groq/compound` et `groq/compound-mini` le 21/09/2026 (erreur 404). Comme le radar BTS, l'appli et le scan GitHub utilisent `openai/gpt-oss-20b` avec l'outil `browser_search`, et se replient sur `openai/gpt-oss-120b` si la requête est trop volumineuse (413). Un ancien nom de modèle resté dans le champ « Modèle Groq » est ignoré. Pour séparer le quota de celui du BTS, saisis `openai/gpt-oss-120b` dans ce champ.
 
-## Clé Groq et clé La bonne alternance : directement dans l'appli (comme le radar BTS)
-Dans « Scan quotidien », colle ta clé Groq (`gsk_…`) et, si tu l'as, la clé La bonne alternance, puis « Enregistrer ». Les clés restent sur l'appareil (jamais dans la synchro ni dans les fichiers de secours). Au premier lancement de la journée, l'appli interroge Groq (6 recherches web) et l'API La bonne alternance, puis fusionne le résultat avec les offres du scan GitHub. « Scanner maintenant » relance à la demande. Le champ « Modèle Groq » sert si `openai/gpt-oss-20b` est refusé ou si tu veux séparer le quota de celui du radar BTS (voir plus bas).
+## Clé Groq : directement dans l'appli (comme le radar BTS)
+Dans « Scan quotidien », colle ta clé Groq (`gsk_…`) sur la ligne « Clé Groq », puis « Enregistrer ». Les clés restent sur l'appareil (jamais dans la synchro ni dans les fichiers de secours). Au premier lancement de la journée, l'appli interroge Groq (6 recherches web) puis fusionne le résultat avec les offres du scan GitHub. « Scanner maintenant » relance à la demande. Le champ « Modèle Groq » sert si `openai/gpt-oss-20b` est refusé ou si tu veux séparer le quota de celui du radar BTS (voir plus bas).
 Le scan GitHub (secrets IBODE_GROQ_KEY / IBODE_LBA_TOKEN) devient facultatif : il ne sert que pour un scan chaque jour appli fermée.
 
 ## Deux appareils : ce qui se synchronise
@@ -22,7 +22,7 @@ Avec la synchro en ligne (même clé JSONBin + même ID de bin), les pistes, sta
 Onglet « Suivi candidatures » > « Préparer » : une fenêtre affiche les destinataires en Cci, l'objet et le message déjà remplis (modèle de relance modifiable dans « Modèle de mail »). Boutons : ouvrir dans la messagerie, Gmail, Outlook, copier les adresses ou le message, puis « Marquer comme envoyé ».
 
 
-Le scan ne tourne pas dans ton navigateur : c'est GitHub qui le lance chaque jour, puis range le résultat dans `offres.json` **et dans `index.html`** (une copie des offres est intégrée à la page). L'appli lit `offres.json` à l'ouverture et, s'il est introuvable (page ouverte en local, hors ligne), utilise la copie intégrée. La clé Groq n'est jamais conservée par la page : elle sert seulement à créer le secret GitHub (voir « Envoyer les clés vers GitHub »). Le champ « Clé API » de « Scan quotidien » (La bonne alternance, facultatif) reste sur l'appareil et n'est jamais synchronisé.
+Le scan GitHub est facultatif : il tourne chaque jour appli fermée. GitHub le lance, puis range le résultat dans `offres.json` **et dans `index.html`** (une copie des offres est intégrée à la page). L'appli lit `offres.json` à l'ouverture et, s'il est introuvable (page ouverte en local, hors ligne), utilise la copie intégrée. La clé Groq saisie dans l'appli reste sur l'appareil ; elle n'est copiée sur GitHub que si tu utilises « Envoyer les clés » (secret chiffré).
 
 ## Mise en place (une seule fois)
 1. Crée un compte GitHub, puis un **nouveau dépôt public dédié à ce radar** (ex. `radar-ibode`), distinct de celui du radar BTS.
@@ -54,10 +54,10 @@ Le scan ne tourne pas dans ton navigateur : c'est GitHub qui le lance chaque jou
 ## Envoyer les clés vers GitHub depuis l'appli
 Le scan quotidien s'exécute sur GitHub : il lit les **secrets** du dépôt, pas les champs de l'appli. Sans secret, rien ne se met à jour. L'encadré « 🔑 Envoyer mes clés vers GitHub » (section Scan quotidien) les crée pour toi : la clé est chiffrée dans le navigateur avant l'envoi (jamais en clair, jamais dans un fichier du dépôt public).
 1. Sur github.com > Settings > Developer settings > Personal access tokens > Fine-grained tokens > « Generate new token » : Repository access = « Only select repositories » (ton dépôt radar) ; Repository permissions : **Secrets** = Read and write, **Actions** = Read and write ; expiration courte (30 jours).
-2. Dans l'appli : le dépôt est prérempli d'après l'adresse de la page (sinon saisis compte/nom), colle le jeton, colle la clé Groq (gsk_…). Laisse cochée « envoyer aussi la Clé API La bonne alternance » si tu l'as saisie plus haut.
-3. « Envoyer les clés (chiffrées) » crée ou remplace `IBODE_GROQ_KEY` et `IBODE_LBA_TOKEN`. Puis « Lancer le scan maintenant » (3 à 5 min), et rouvre l'appli.
+2. Dans l'appli : le dépôt est prérempli d'après l'adresse de la page (sinon saisis compte/nom), colle le jeton (la clé envoyée est celle de la ligne « Clé Groq » de l'appli).
+3. « Envoyer les clés (chiffrées) » crée ou remplace `IBODE_GROQ_KEY`. Puis « Lancer le scan maintenant » (3 à 5 min), et rouvre l'appli.
 Sans jeton : les trois liens « Sans jeton » de l'encadré ouvrent directement la page de création de clé Groq, la page « nouveau secret » de ton dépôt (nom `IBODE_GROQ_KEY`, valeur = la clé) et le lancement du scan.
-4. Le jeton et la clé Groq ne sont pas conservés (clé Groq vidée après l'envoi, jeton vidé au rechargement de la page). Tu peux révoquer le jeton ensuite.
+4. Le jeton n'est pas conservé (vidé au rechargement de la page) ; la clé Groq reste dans l'appli, sur l'appareil. Tu peux révoquer le jeton ensuite.
 
 ## Synchro en ligne entre appareils (JSONBin)
 1. Sur jsonbin.io (compte gratuit) > API Keys : copie la **Master Key**. N'utilise **pas** le bin du radar BTS : le radar IBODE crée le sien.
