@@ -66,3 +66,6 @@ Sans jeton : les trois liens « Sans jeton » de l'encadré ouvrent directement 
 4. Ensuite la synchro est automatique : à l'ouverture, au retour sur l'appli et 4 s après chaque modification. Pistes, statuts, dates d'envoi, relances, suppressions, modèle de mail et « max / mail » sont fusionnés : la version la plus récente de chaque piste gagne, rien n'est écrasé. Les clés ne figurent jamais dans les données synchronisées.
 5. Limite du palier gratuit JSONBin : 100 ko par bin (largement suffisant pour les pistes).
 - Les boutons « Secours : exporter / importer un fichier » restent disponibles en dépannage.
+
+## Emploi pendant les études (étudiante infirmière 3ᵉ année, Rennes)
+Onglet « 💼 Emploi 3ᵉ année » : 4 recherches web Groq (aide-soignante ou faisant fonction en cliniques, CHU et EHPAD ; contrat d'allocation d'études ; pré-embauche infirmière diplômée 2027 ; CDD, vacations et missions d'été). Même clé Groq que le radar IBODE (ligne « Clé Groq »). Seules les offres de Rennes et alentours sont gardées ; les résultats sans lien https ou hors sujet sont écartés. Chaque carte propose « Voir l'annonce », « Ajouter au suivi » et « Masquer ». Les résultats restent sur l'appareil pendant 45 jours et ne sont pas synchronisés. Le scan GitHub ne couvre que l'alternance IBODE. Les liens sont fournis par l'IA : vérifie chaque annonce.

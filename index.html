@@ -94,7 +94,7 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 </div></header>
 
 <main class="w">
-<nav class="tabs" aria-label="Vues"><button type="button" data-v="R" aria-pressed="true">🎯 Radar</button><button type="button" data-v="S" aria-pressed="false">📋 Suivi candidatures</button><button type="button" id="bell">🔔 0</button></nav>
+<nav class="tabs" aria-label="Vues"><button type="button" data-v="R" aria-pressed="true">🎯 Radar</button><button type="button" data-v="S" aria-pressed="false">📋 Suivi candidatures</button><button type="button" data-v="E" aria-pressed="false">💼 Emploi 3ᵉ année</button><button type="button" id="bell">🔔 0</button></nav>
 <div id="vR">
 <section class="know" aria-labelledby="kh">
 <h2 id="kh">À savoir avant de candidater</h2>
@@ -238,6 +238,16 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <div id="msg" role="status"></div>
 <p class="empty" id="count"></p>
 <div class="grid" id="grid"></div>
+</div>
+<div id="vE" hidden>
+<section class="know" aria-labelledby="eh">
+<h2 id="eh">Emploi pendant les études · étudiante infirmière 3ᵉ année · Rennes</h2>
+<p class="src">Recherche web (Groq) d’emplois compatibles avec un emploi du temps de 3ᵉ année : aide-soignante ou faisant fonction (FFAS), ASH, vacations et CDD d’été, contrat d’allocation d’études, pré-embauche infirmière diplômée 2027. Elle utilise la clé Groq de l’onglet Radar (Scan quotidien). Les liens sont donnés par l’IA : vérifie chaque annonce avant de postuler.</p>
+<div class="bar"><button id="empGo" type="button">Chercher des emplois</button><button id="empSeen" type="button">Tout marquer comme vu</button></div>
+<p class="meta" id="empInfo"></p>
+<p class="src" id="empLinks"></p>
+<div class="grid" id="empGrid"></div>
+</section>
 </div>
 <div id="vS" hidden>
 <div class="stats" id="stats"></div>
@@ -508,12 +518,12 @@ const QG=[
 const PG=q=>`Date du jour : ${today()}.\nRecherche sur le web : ${q}.\nNe retiens que des annonces actuelles et réelles que tu as trouvées, avec leur lien direct (https). N'invente rien.\nRéponds uniquement par un tableau JSON, sans texte autour, de la forme :\n[{"title":"…","company":"…","city":"…","url":"https://…","published":"AAAA-MM-JJ ou vide","source":"site où tu l'as vue"}]\nSi tu ne trouves rien, réponds [].`;
 const GM_DEF='openai/gpt-oss-20b',GM_ALT='openai/gpt-oss-120b',LIGHT=' Une seule recherche, sans ouvrir de page.';
 const GMODEL=()=>GM_DEF;
-let GQI=0;
-const attente=async(sec,txt)=>{const fin=Date.now()+sec*1000;for(;;){const r=Math.ceil((fin-Date.now())/1000);if(r<=0)break;$('#scanInfo').textContent=txt+' nouvel essai dans '+r+' s';await new Promise(z=>setTimeout(z,Math.min(1000,fin-Date.now()+20)))}};
+let GQI=0,GQN=QG.length,GQT='#scanInfo';
+const attente=async(sec,txt)=>{const fin=Date.now()+sec*1000;for(;;){const r=Math.ceil((fin-Date.now())/1000);if(r<=0)break;$(GQT).textContent=txt+' nouvel essai dans '+r+' s';await new Promise(z=>setTimeout(z,Math.min(1000,fin-Date.now()+20)))}};
 async function groqQ(q){const key=sc().gkey;let model=GMODEL(),light=false,w=0,n413=0;
 for(let t=0;t<6;t++){const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,temperature:.3,max_completion_tokens:light?1400:2048,reasoning_effort:'low',tool_choice:'required',tools:[{type:'browser_search'}],messages:[{role:'user',content:PG(q)+(light?LIGHT:'')}]})});
 if(r.status===413){if(++n413<3){light=true;if(n413===2)model=GM_ALT;await new Promise(z=>setTimeout(z,1200));continue}throw new Error('Groq : requête trop volumineuse (413)')}
-if(r.status===429||r.status>=500){if(++w<=5){let d=+r.headers.get('retry-after')||0;if(!d){try{const mm=String(((await r.json()).error||{}).message||'').match(/try again in (?:(\d+)m)?\s*([\d.]+)s/i);if(mm)d=Math.ceil((+(mm[1]||0))*60+ +mm[2])+1}catch{}}await attente(Math.min(90,d||12*w),'Recherche '+GQI+'/'+QG.length+' · Groq demande d’attendre (limite atteinte) · essai '+(w+1)+'/6 :');continue}throw new Error('Groq : quota atteint (429)')}
+if(r.status===429||r.status>=500){if(++w<=5){let d=+r.headers.get('retry-after')||0;if(!d){try{const mm=String(((await r.json()).error||{}).message||'').match(/try again in (?:(\d+)m)?\s*([\d.]+)s/i);if(mm)d=Math.ceil((+(mm[1]||0))*60+ +mm[2])+1}catch{}}await attente(Math.min(90,d||12*w),'Recherche '+GQI+'/'+GQN+' · Groq demande d’attendre (limite atteinte) · essai '+(w+1)+'/6 :');continue}throw new Error('Groq : quota atteint (429)')}
 if(!r.ok){let det='';try{det=String(((await r.json()).error||{}).message||'').slice(0,170)}catch{}throw new Error('Groq HTTP '+r.status+' · modèle « '+model+' »'+(det?' : '+det:'')+(r.status===401?' (clé refusée)':r.status===404||r.status===400?' (modèle refusé par Groq : l’appli doit être mise à jour)':''))}
 const txt=String(gp(await r.json(),'choices.0.message.content')||'').replace(/```json/gi,'').replace(/```/g,'');const m=txt.match(/\[[\s\S]*\]/);if(!m)return[];try{const a=JSON.parse(m[0]);return Array.isArray(a)?a:[]}catch{return[]}}
 throw new Error('Groq : quota atteint (429)')}
@@ -534,7 +544,7 @@ parts.forEach(p=>{(p.jobs||[]).forEach(x=>{const k=normK(x.title+' '+x.company);
 const done=live=>{if(live)sc().last=Date.now();sc().cache=D;save();drawScan()};
 let SCANBUSY=false;
 async function scan(force){if(SCANBUSY){if(force===true)flash('Un scan est déjà en cours : attends la fin.');return}
-SCANBUSY=true;const bt=['#scanSave','#scanNow','#scanZone'].map(x=>$(x));bt.forEach(b=>{b.disabled=true});
+SCANBUSY=true;const bt=['#scanSave','#scanNow','#scanZone','#empGo'].map(x=>$(x));bt.forEach(b=>{b.disabled=true});
 try{await scanRun(force)}finally{SCANBUSY=false;bt.forEach(b=>{b.disabled=false})}}
 async function scanRun(force){if(force===true&&SY.k&&SY.b)await Promise.race([syncNow(true),new Promise(r=>setTimeout(r,8000))]);
 $('#scanUrl').value=sc().url||'';delete sc().key;$('#groqKey').value=sc().gkey||'';$('#groqSt').textContent=sc().gkey?'✓ enregistrée sur cet appareil':'à remplir';delete sc().gmodel;
@@ -554,17 +564,47 @@ if(old&&old.by)parts.push({jobs:(old.jobs||[]).filter(x=>(x.found||t0)>=cut),rec
 const mg=mergeD(parts);mg.jobs.forEach(x=>{x.found=x.found||fm.get(x.id)||t0});
 D={scanned_at:by.length?new Date().toISOString():(base&&base.scanned_at)||new Date().toISOString(),by:by.length?'cette appli ('+by.join(' + ')+')':(base&&base.by)||'',zone:zoneOf(),jobs:mg.jobs,recruiters:mg.recruiters,errors:[...errs,...((base&&base.errors)||[])],diag:[...diag,'Total affiché : '+mg.jobs.length+' offre(s), '+mg.recruiters.length+' recruteur(s).'],embedded:!by.length&&!!(base&&base.embedded)};
 done(by.length>0)}
+const QE=[
+'offres d’emploi aide-soignant ou faisant fonction d’aide-soignant pour étudiant infirmier à Rennes (CHU de Rennes, cliniques, EHPAD)',
+'contrat d’allocation d’études ou offres réservées aux étudiants infirmiers de 3e année à Rennes et en Ille-et-Vilaine (CHU de Rennes, centres hospitaliers)',
+'offres d’emploi infirmier diplômé d’État jeune diplômé juin ou juillet 2027 à Rennes et alentours (CHU de Rennes, Centre Eugène Marquis, Hôpitaux Privés Rennais, cliniques)',
+'offres de CDD, vacations ou missions d’été pour étudiant infirmier ou aide-soignant à Rennes sur Hellowork, Indeed, France Travail, Hublo ou intérim santé'];
+const pertEmp=x=>{const s=[x.title,x.company,x.url,x.city].join(' ');return /infirmi|\bide\b|aide.?soignant|\bffas\b|\bash\b|agent de service|auxiliaire|brancardier|allocation d.[ée]tudes|[ée]tudiant|vacat|soins|sant[ée]/i.test(s)&&/rennes|ille.et.vilaine|\(35\)|\b35\d{3}\b|cesson|saint.gr[ée]goire|chantepie|betton|bruz|vern.sur.seiche|le rheu|pac[ée]|mordelles|thorign[ée]|chartres.de.bretagne|saint.jacques/i.test(s)&&!/m[ée]decin|cadre de sant[ée]|directeur|directrice|pharmacien|kin[ée]sith|psychologue|orthophon/i.test(s)};
+function drawEmp(){const e=sc().emp,L=((e&&e.list)||[]).filter(x=>!sc().hide.includes(x.id));
+$('#empGrid').innerHTML=L.map(scCard).join('')||'<p class="empty">Aucune offre pour l’instant : clique « Chercher des emplois ».</p>';
+if(e&&e.at&&!SCANBUSY)$('#empInfo').textContent='Dernière recherche : '+new Date(e.at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})+' · '+L.length+' offre(s) affichée(s), dont '+L.filter(x=>!sc().seen.includes(x.id)).length+' nouvelle(s).'}
+async function scanEmp(){
+if(!sc().gkey){$('#empInfo').textContent='Renseigne d’abord la clé Groq (onglet Radar, section Scan quotidien).';return}
+if(SCANBUSY){flash('Un scan est déjà en cours : attends la fin.');return}
+SCANBUSY=true;GQT='#empInfo';GQN=QE.length;const bt=['#empGo','#scanSave','#scanNow','#scanZone'].map(x=>$(x));bt.forEach(b=>{b.disabled=true});
+const out=[],errs=[];let ok=0,stop=false;
+try{for(let i=0;i<QE.length&&!stop;i++){GQI=i+1;$('#empInfo').textContent='Recherche emploi (Groq) '+(i+1)+'/'+QE.length+'…';
+try{out.push(...await groqQ(QE[i]));ok++}catch(e){const m=NETERR(e.message)?'appel bloqué par le navigateur, ou réseau coupé':e.message;errs.push(m);if(/HTTP (400|401|403|404)|quota atteint|bloqué/.test(m))stop=true}}
+const t0=today(),old=((sc().emp&&sc().emp.list)||[]).filter(x=>(x.found||t0)>=addD(t0,-45)),oldIds=new Set(old.map(x=>x.id)),seen=new Set(),list=[];let rej=0,nw=0;
+const add=x=>{const k=normK(x.title+' '+x.company);if(seen.has(x.id)||seen.has(k))return false;seen.add(x.id);seen.add(k);list.push(x);return true};
+for(const x of out){const u=String(x&&x.url||''),url=/^https:\/\//i.test(u)?u:'';if(!url||!x.title)continue;
+const e={id:'em-'+hsh(url),kind:'emploi',title:String(x.title).slice(0,160),company:String(x.company||'').slice(0,120),city:String(x.city||'').slice(0,80),url,published:/^\d{4}-\d{2}-\d{2}$/.test(x.published||'')?x.published:'',start:'',source:String(x.source||'Recherche web').slice(0,70)+' · lien à vérifier',found:t0};
+if(!pertEmp(e)){rej++;continue}if(add(e)&&!oldIds.has(e.id))nw++}
+old.forEach(add);
+if(ok>0||list.length){sc().emp={at:Date.now(),list};save()}
+drawEmp();
+$('#empInfo').textContent=(ok?ok+'/'+QE.length+' recherches abouties · ':'')+nw+' nouvelle(s) offre(s) retenue(s)'+(rej?', '+rej+' écartée(s) (hors Rennes ou hors sujet)':'')+(errs.length?' ⚠ '+[...new Set(errs)].join(' · '):'')+'.'}
+finally{SCANBUSY=false;GQT='#scanInfo';GQN=QG.length;bt.forEach(b=>{b.disabled=false})}}
+$('#empGo').onclick=scanEmp;
+$('#empSeen').onclick=()=>{((sc().emp&&sc().emp.list)||[]).forEach(x=>{if(!sc().seen.includes(x.id))sc().seen.push(x.id)});save();drawEmp()};
+$('#empLinks').innerHTML='Recherches prêtes, sans clé : '+[['Indeed','https://fr.indeed.com/jobs?q=aide-soignant+%C3%A9tudiant+infirmier&l=Rennes+%2835%29'],['France Travail','https://candidat.francetravail.fr/offres/recherche?motsCles=aide-soignant&lieux=35238'],['Hellowork','https://www.hellowork.com/fr-fr/emploi/recherche.html?k=aide-soignant&l=Rennes']].map(([t,u])=>`<a target="_blank" rel="noopener" href="${u}">${t}</a>`).join(' · ');
+drawEmp();
 $('#scanSave').onclick=()=>{const v=$('#scanUrl').value.trim(),g=$('#groqKey').value.trim();if(v&&!okUrl(v))return flash('Adresse invalide.');if(g&&!/^gsk_/.test(g))return flash('Une clé Groq commence par gsk_.');sc().url=v;delete sc().key;sc().gkey=g;$('#groqSt').textContent=g?'✓ enregistrée sur cet appareil':'à remplir';delete sc().gmodel;save();scan(true)};
 $('#scanNow').onclick=()=>scan(true);
 $('#scanSeen').onclick=()=>{if(!D)return;[...(D.jobs||[]),...(D.recruiters||[])].forEach(x=>{if(!sc().seen.includes(x.id))sc().seen.push(x.id)});save();drawScan()};
-document.addEventListener('click',e=>{const c=e.target.closest('[data-sid]');if(!c||!D)return;
-const id=c.dataset.sid,x=[...(D.jobs||[]),...(D.recruiters||[])].find(y=>y.id===id);if(!x)return;
-if(e.target.matches('[data-hide]')){sc().hide.push(id);save();drawScan()}
+document.addEventListener('click',e=>{const c=e.target.closest('[data-sid]');if(!c)return;
+const id=c.dataset.sid,x=[...((D&&D.jobs)||[]),...((D&&D.recruiters)||[]),...((sc().emp&&sc().emp.list)||[])].find(y=>y.id===id);if(!x)return;
+if(e.target.matches('[data-hide]')){sc().hide.push(id);save();drawScan();drawEmp()}
 if(e.target.matches('[data-add]')){const pid='lba-'+id;
 if(S.items.some(i=>i.id===pid)){flash('Déjà dans le suivi.');return}
 mut(()=>S.items.push({id:pid,t:typeOf(x),n:x.title+(x.company?' · '+x.company:''),v:x.city,u:okUrl(x.url),st:'rep',d:'',c:'',m:Date.now(),
-note:(x.kind==='recruteur'?'Recruteur repéré par La bonne alternance (candidature spontanée).':'Offre d’apprentissage trouvée par le scan.')+(x.published?' Publiée le '+x.published+'.':'')}));
-if(!sc().seen.includes(id))sc().seen.push(id);save();drawScan();flash('Ajoutée au suivi.')}});
+note:(x.kind==='recruteur'?'Recruteur repéré par La bonne alternance (candidature spontanée).':x.kind==='emploi'?'Emploi étudiante infirmière (3ᵉ année) trouvé par le scan.':'Offre d’apprentissage trouvée par le scan.')+(x.published?' Publiée le '+x.published+'.':'')}));
+if(!sc().seen.includes(id))sc().seen.push(id);save();drawScan();drawEmp();flash('Ajoutée au suivi.')}});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 $('#mSub').value=S.mail.subj;$('#mBody').value=S.mail.body;
 $('#mPre').checked=!!S.mail.pre;
@@ -608,7 +648,7 @@ $('#bcc').innerHTML=rows.map(rowH).join('')||'<p class="empty">Aucun envoi group
 $('#due').innerHTML=due.filter(x=>!emails(x.i).length).map(x=>`<div class="ln"><b>${esc(x.i.n)}</b> · Relance ${x.r.k} (J+${x.r.off}) · prévue le ${frD(x.r.at)} · <i>pas d’adresse e-mail</i></div>`).join('')+rows.map((r,n)=>r.type==='r'&&r.at<=t?rowH(r,n):'').join('')||'<p class="empty">Rien à relancer aujourd’hui 🎉</p>';
 $('#soon').innerHTML=soon.map(x=>`<div class="ln">${frD(x.r.at)} · <b>${esc(x.i.n)}</b> — R${x.r.k} (J+${x.r.off})</div>`).join('')||'<p class="empty">Rien dans les 30 prochains jours.</p>';
 $('#mx').value=S.maxBcc||15}
-const show=v=>{$('#vR').hidden=v!=='R';$('#vS').hidden=v!=='S';document.querySelectorAll('.tabs [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))};
+const show=v=>{$('#vR').hidden=v!=='R';$('#vS').hidden=v!=='S';$('#vE').hidden=v!=='E';document.querySelectorAll('.tabs [data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v))};
 document.querySelectorAll('.tabs [data-v]').forEach(b=>b.onclick=()=>show(b.dataset.v));
 $('#bell').onclick=()=>show('S');
 $('#mx').onchange=e=>{S.maxBcc=Math.min(50,Math.max(1,+e.target.value||15));S.cfgAt=Date.now();save();drawS()};
