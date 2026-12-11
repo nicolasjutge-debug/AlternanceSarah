@@ -91,6 +91,7 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <header><div class="w">
 <h1>Radar alternance IBODE · France entière</h1>
 <p id="sub">Rentrée visée : septembre 2027</p>
+<p id="syPill" role="button" tabindex="0" style="cursor:pointer;font-size:13px" aria-label="État de la synchro en ligne"></p>
 </div></header>
 
 <main class="w">
@@ -208,7 +209,8 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <p class="src">Dates relevées sur les sites de l’Université de Rennes et de la PFPS du CHU de Rennes le 9 décembre 2026 : à vérifier avant d’agir.</p>
 </details>
 <details class="ad" id="saveBox"><summary>Où sont enregistrées mes données ?</summary>
-<p class="src">Tes pistes, annonces Hublo, statuts et réglages sont enregistrés dans ce navigateur, sur cet appareil. Ils ne passent par aucun serveur et ne sont pas partagés entre ton téléphone et ton ordinateur. Pour les sauvegarder ou les transférer, utilise « Exporter » puis « Importer ». Vider les données du navigateur les efface. Le fichier <code>offres.json</code> est lu à l’ouverture, à côté de l’appli : il contient les offres trouvées par le dernier scan de Claude.</p>
+<p class="src" id="saveSt"></p>
+<p class="src">Sur chaque appareil, tes pistes, annonces Hublo, statuts, relances, modèles de mail, offres vues ou masquées, dernier scan et résultats de l’onglet « Emploi 3ᵉ année » sont enregistrés dans le navigateur. Avec la synchro en ligne (« ☁ Synchro en ligne entre appareils »), tout cela est fusionné entre ton téléphone et ton ordinateur par ton bin JSONBin privé, sans rien écraser. Restent propres à chaque appareil : les clés (Groq, JSONBin, GitHub) et la zone de recherche. Sans synchro, rien ne passe d’un appareil à l’autre : utilise « Secours : exporter / importer un fichier ». Vider les données du navigateur efface celles de l’appareil ; elles reviennent depuis le bin à la prochaine synchro. Sur iPhone, installe l’appli sur l’écran d’accueil (Partager > Sur l’écran d’accueil) : Safari peut effacer les données d’un site peu visité, et l’appli installée a son propre stockage (saisis-y la clé et l’ID du bin une fois). Le fichier <code>offres.json</code> est lu à l’ouverture, à côté de l’appli : il contient les offres trouvées par le dernier scan de Claude.</p>
 </details>
 
 <details class="ad" id="discBox"><summary>Trouver de nouveaux employeurs et CFA</summary>
@@ -232,7 +234,7 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <input id="imp" type="file" accept=".json,application/json" hidden>
 </div>
 <details class="ad" id="syncBox"><summary>☁ Synchro en ligne entre appareils</summary>
-<p class="src">Même clé JSONBin sur chaque appareil. Premier appareil : laisse l’ID vide, un bin privé est créé et son ID s’affiche. Deuxième appareil : même clé + cet ID. Ensuite tout se synchronise seul (ouverture, retour sur l’appli, après chaque modification). Fusion sans écrasement.</p>
+<p class="src">Même clé JSONBin sur chaque appareil. Premier appareil : laisse l’ID vide, un bin privé est créé et son ID s’affiche. Deuxième appareil : même clé + cet ID. Ensuite tout se synchronise seul (ouverture, retour sur l’appli, quelques secondes après chaque modification). Fusion sans écrasement. Synchronisés : pistes, statuts, relances, modèles de mail, offres vues ou masquées, dernier scan, résultats « Emploi 3ᵉ année ». Propres à chaque appareil : les clés et la zone. L’appli installée sur l’écran d’accueil de l’iPhone a son propre stockage : saisis-y la clé et l’ID.</p>
 <div class="bar"><input id="syK" type="password" autocomplete="off" placeholder="Clé JSONBin (Master Key)" aria-label="Clé JSONBin"><input id="syB" autocomplete="off" placeholder="ID du bin (vide = en créer un)" aria-label="ID du bin"><button id="syGo" type="button">Synchroniser</button></div>
 <p class="meta" id="syS"></p></details>
 <div id="msg" role="status"></div>
@@ -242,7 +244,7 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <div id="vE" hidden>
 <section class="know" aria-labelledby="eh">
 <h2 id="eh">Emploi pendant les études · étudiante infirmière 3ᵉ année · Rennes</h2>
-<p class="src">Recherche web (Groq) d’emplois compatibles avec un emploi du temps de 3ᵉ année : aide-soignante ou faisant fonction (FFAS), ASH, vacations et CDD d’été, contrat d’allocation d’études, pré-embauche infirmière diplômée 2027. Elle utilise la clé Groq de l’onglet Radar (Scan quotidien). Les liens sont donnés par l’IA : vérifie chaque annonce avant de postuler.</p>
+<p class="src">Recherche web (Groq) d’emplois compatibles avec un emploi du temps de 3ᵉ année : aide-soignante ou faisant fonction (FFAS), ASH, vacations et CDD d’été, contrat d’allocation d’études, pré-embauche infirmière diplômée 2027. Elle utilise la clé Groq de l’onglet Radar (Scan quotidien). Les liens sont donnés par l’IA : vérifie chaque annonce avant de postuler. Les résultats sont gardés 45 jours et suivent la synchro en ligne : une recherche lancée sur le PC apparaît aussi sur l’iPhone (la clé Groq, elle, reste propre à chaque appareil).</p>
 <div class="bar"><button id="empGo" type="button">Chercher des emplois</button><button id="empSeen" type="button">Tout marquer comme vu</button></div>
 <p class="meta" id="empInfo"></p>
 <p class="src" id="empLinks"></p>
@@ -269,7 +271,7 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <div class="bar"><button id="mdCopyB" type="button">Copier les adresses</button><button id="mdCopyM" type="button">Copier le message</button><button id="mdSent" type="button">✓ Marquer comme envoyé</button><button id="mdClose" type="button">Fermer</button></div>
 <p class="meta" id="mdMsg" role="status"></p></dialog>
 
-<footer><div class="w">Les annonces sont des postes d’IBODE ou d’IDE de bloc, pas des offres d’alternance : je n’ai trouvé aucune offre d’apprentissage IBODE publiée autour de Rennes au 07/12/2026. Les autres pistes sont des établissements à contacter. Les données restent sur cet appareil : exporte régulièrement un fichier de sauvegarde, l’import fusionne sans écraser.</div></footer>
+<footer><div class="w">Les annonces sont des postes d’IBODE ou d’IDE de bloc, pas des offres d’alternance : je n’ai trouvé aucune offre d’apprentissage IBODE publiée autour de Rennes au 07/12/2026. Les autres pistes sont des établissements à contacter. Tes données sont enregistrées sur chaque appareil et se synchronisent entre eux avec la synchro en ligne ; sans elle, exporte régulièrement un fichier de sauvegarde (l’import fusionne sans écraser).</div></footer>
 
 <!--OFFRES--><script type="application/json" id="offresEmbed">{"scanned_at": "2026-12-09T11:21:25Z", "by": "Claude (recherche web)", "jobs": [{"id": "cl-ghrmsa-apprenti-ibode", "kind": "offre", "title": "Apprenti(e) infirmier(e) de bloc opératoire DE (H/F) · 18 à 29 ans", "company": "GHR Mulhouse Sud-Alsace", "city": "Mulhouse (hôpital Émile Muller)", "url": "https://www.jobleads.com/fr/job/apprenti-e-infirmier-e-de-bloc-operatoire-diplome-e-d-etat-h-f--mulhouse--efa62d43dd79c5cf0d03e5ee7fb33a1ac", "published": "", "start": "", "source": "JobLeads / Indeed · date de publication non indiquée", "pinned": true}, {"id": "cl-hfb-4399621", "kind": "offre", "title": "Alternant infirmier de bloc opératoire (IBO/IBODE) 24 mois", "company": "Hôpital Franco-Britannique", "city": "Levallois-Perret (92)", "url": "https://www.staffsante.fr/offres-emploi-de-ibode/4399621-hopital-franco-britannique-alternant-infirmier-de-bloc-operatoire-ibo-ibode-24-mois-al-h-f-hauts-de-seine", "published": "2026-07-18", "start": "", "source": "Staffsanté · offre de juillet 2026, peut être expirée", "pinned": true}], "recruiters": [{"id": "cl-cfa-univ-rennes", "kind": "recruteur", "title": "Apprentissage IBODE · rentrée 6 sept. 2027 · candidatures jusqu’au 5 avril 2027 (dossier avec contrat ou démarches)", "company": "CFA de l’Université de Rennes · service formation continue et alternance (Pôle Santé)", "city": "Rennes · 02 23 23 53 15 · sfcm@univ-rennes.fr", "url": "https://formations.univ-rennes.fr/parcours/diplome-detat-dinfirmier-de-bloc-operatoire-ibode", "published": "", "start": "2027-09-06", "source": "Site de l’Université de Rennes", "pinned": true}, {"id": "cl-pfps-rennes", "kind": "recruteur", "title": "École IBODE · inscriptions du 10 déc. 2026 au 5 avril 2027 · apprentissage pour les moins de 30 ans", "company": "PFPS · école IBODE du CHU de Rennes", "city": "Rennes", "url": "https://pfps-churennes.bzh/formation/formation-initiale/ibode/", "published": "", "start": "2027-09-01", "source": "Site de la PFPS du CHU de Rennes", "pinned": true}, {"id": "cl-chba-vannes", "kind": "recruteur", "title": "A déjà recruté un apprenti IBODE (CDD 2 ans, offre close en 2024) : à recontacter pour 2027", "company": "Centre hospitalier Bretagne Atlantique (CHBA)", "city": "Vannes", "url": "https://choisirleservicepublic.gouv.fr/offre-emploi/devenir-ibode-par-apprentissage-hf-reference-2024-1463746/", "published": "", "start": "", "source": "Choisir le service public", "pinned": true}, {"id": "cl-tours-eibode", "kind": "recruteur", "title": "IBODE accessible en apprentissage · 2 ans", "company": "École d’infirmiers de bloc opératoire du CHRU de Tours", "city": "Tours", "url": "https://www.chu-tours.fr/ecoles-du-chru-de-tours/infirmier-bloc-operatoire/", "published": "", "start": "", "source": "Site du CHRU de Tours", "pinned": true}, {"id": "cl-caen-ibode", "kind": "recruteur", "title": "Formation IBODE, apprentissage possible · inscriptions du 25 janv. au 5 avril 2027", "company": "CHU Caen Normandie · campus paramédical, filière IBODE", "city": "Caen", "url": "https://www.chu-caen.fr/institut/filiere-ibode/", "published": "", "start": "", "source": "Site du CHU de Caen", "pinned": true}, {"id": "cl-montpellier-cfa", "kind": "recruteur", "title": "IBODE en alternance · prochaine rentrée septembre 2027 · moins de 30 ans", "company": "CFA Sanitaire & Social · IFMS du CH de Montpellier", "city": "Montpellier", "url": "https://www.cfa-sanitaire-social.com/formations/infirmiere-de-bloc-operatoire/", "published": "", "start": "2027-09-01", "source": "Site du CFA Sanitaire & Social", "pinned": true}]}</script><!--/OFFRES-->
 <script>
@@ -326,7 +328,7 @@ s.mail=s.mail||{subj:MAIL0.subj,body:MAIL0.body};
 s.scan=s.scan||{url:'',seen:[],hide:[]};
 s.del=s.del||{};
 return s};
-const SYK='radar-ibode-sync-cfg';let SY={},syBusy=false,syTm=0,syLast=0;try{SY=JSON.parse(localStorage.getItem(SYK)||'{}')}catch(e){}
+const SYK='radar-ibode-sync-cfg';let SY={},syBusy=false,syTm=0,syLast=0,syDirty=false,syMerge=false,syErr=false;try{SY=JSON.parse(localStorage.getItem(SYK)||'{}')}catch(e){}
 let S=load();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){flash('Sauvegarde locale impossible : exporte un fichier de secours.')}syncSoon()};
 const flash=m=>{$('#msg').textContent=m;$('#msg2').textContent=m};
@@ -365,11 +367,16 @@ $('#addBtn').onclick=()=>{const n=$('#an').value.trim();if(!n)return flash('Indi
 if(S.items.some(x=>x.n.toLowerCase()===n.toLowerCase()))return flash('« '+n+' » est déjà dans le suivi.');
 mut(()=>S.items.push({id:'u'+Date.now(),t:$('#at').value,n,v:$('#av').value.trim(),u:okUrl($('#au').value.trim()),st:'rep',d:'',c:$('#ac').value.trim(),note:$('#ano').value.trim(),m:Date.now()}));
 ['#an','#av','#au','#ac','#ano'].forEach(s=>$(s).value='');flash('Piste ajoutée.')};
-$('#undo').onclick=()=>{const h=S.hist.pop();if(!h)return;S.items=JSON.parse(h);S.items.forEach(i=>delete S.del[i.id]);save();draw();flash('Dernière modification annulée.')};
+$('#undo').onclick=()=>{const h=S.hist.pop();if(!h)return;const cur=new Map(S.items.map(i=>[i.id,JSON.stringify(i)])),now=Date.now();S.items=JSON.parse(h);
+/* la synchro garde la version la plus récente de chaque piste : une piste rétablie ou ramenée à son état précédent prend l'heure actuelle, une piste ajoutée puis annulée est marquée supprimée */
+S.items.forEach(i=>{if(cur.get(i.id)!==JSON.stringify(i))i.m=now;delete S.del[i.id]});
+cur.forEach((_,id)=>{if(!S.items.some(i=>i.id===id))S.del[id]=now});
+save();draw();flash('Dernière modification annulée.')};
 function liveRes(){const c=S.scan.cache;return c&&S.scan.last&&c.by&&Array.isArray(c.jobs)?{at:S.scan.last,scanned_at:c.scanned_at,by:c.by,zone:c.zone,jobs:[...c.jobs].sort((a,b)=>a.id<b.id?-1:1),recruiters:[...(c.recruiters||[])].sort((a,b)=>a.id<b.id?-1:1),errors:c.errors||[]}:null}
-function buildExport(){return{v:2,at:new Date().toISOString(),items:S.items,seen:S.seen,del:S.del,mail:S.mail,maxBcc:S.maxBcc||15,cfgAt:S.cfgAt||0,scan:{seen:S.scan.seen,hide:S.scan.hide},scanRes:liveRes()}}
+function liveEmp(){const e=S.scan.emp;return e&&Array.isArray(e.list)&&e.list.length?{at:e.at||0,list:e.list}:null}
+function buildExport(){return{v:3,at:new Date().toISOString(),items:S.items,seen:S.seen,del:S.del,mail:S.mail,maxBcc:S.maxBcc||15,cfgAt:S.cfgAt||0,scan:{seen:S.scan.seen,hide:S.scan.hide},scanRes:liveRes(),empRes:liveEmp()}}
 function applyImport(p){const L=p&&p.items;if(!Array.isArray(L))throw 0;
-const u=(a,b)=>[...new Set([...(a||[]),...(b||[])])];let adopt=false;
+const u=(a,b)=>[...new Set([...(a||[]),...(b||[])])];let adopt=false,adoptE=false;
 mut(()=>{
 const dl=p.del||{};Object.keys(dl).forEach(k=>{if(!(S.del[k]>=dl[k]))S.del[k]=dl[k]});
 L.forEach(x=>{if(S.del[x.id]&&S.del[x.id]>(x.m||0))return;const o=S.items.find(y=>y.id===x.id);if(!o)S.items.push(x);else if((x.m||0)>(o.m||0))Object.assign(o,x)});
@@ -380,8 +387,12 @@ const r=p.scanRes;if(r&&Array.isArray(r.jobs)){const c=S.scan.cache,loc=c&&S.sca
 const un=(x,y,f)=>{const m=new Map();[...(x||[]),...(y||[])].forEach(z=>{if(!m.has(z.id)&&(!f||f(z)))m.set(z.id,z)});return[...m.values()]};
 const nw=!loc||(r.at||0)>(S.scan.last||0);
 S.scan.cache={scanned_at:nw?r.scanned_at:loc.scanned_at,by:nw?r.by:loc.by,zone:nw?r.zone:loc.zone,jobs:un(loc&&loc.jobs,r.jobs,z=>(z.found||t0)>=cut),recruiters:un(loc&&loc.recruiters,r.recruiters),errors:nw?(r.errors||[]):(loc.errors||[])};
-S.scan.last=Math.max(S.scan.last||0,r.at||0);adopt=true}});
+S.scan.last=Math.max(S.scan.last||0,r.at||0);adopt=true}
+const em=p.empRes;if(em&&Array.isArray(em.list)){const loc=S.scan.emp,t0=today(),cut=addD(t0,-45),mm=new Map(),ks=new Set();
+[...((loc&&loc.list)||[]),...em.list].forEach(z=>{if(!z||!z.id||mm.has(z.id)||(z.found||t0)<cut)return;const k=normK((z.title||'')+' '+(z.company||''));if(k&&ks.has(k))return;ks.add(k);mm.set(z.id,z)});
+S.scan.emp={at:Math.max((loc&&loc.at)||0,em.at||0),list:[...mm.values()]};adoptE=true}});
 if(adopt){try{D=S.scan.cache;drawScan()}catch(e){}}
+if(adoptE){try{drawEmp()}catch(e){}}
 $('#mSub').value=S.mail.subj;$('#mBody').value=S.mail.body;$('#mPre').checked=!!S.mail.pre;fillR();return L.length}
 $('#exp').onclick=async()=>{const blob=new Blob([JSON.stringify(buildExport(),null,1)],{type:'application/json'}),f=new File([blob],'radar-ibode-sync.json',{type:'application/json'});
 try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Radar IBODE – synchro'});flash('Fichier de synchro partagé : enregistre-le dans Fichiers ou envoie-le à l’autre appareil.');return}}catch(e){if(e&&e.name==='AbortError')return}
@@ -391,28 +402,56 @@ $('#imp').onchange=async e=>{try{const n=applyImport(JSON.parse(await e.target.f
 /* Synchro en ligne (JSONBin) : fusion via applyImport, jamais d'écrasement */
 $('#syK').value=SY.k||'';$('#syB').value=SY.b||'';if(!SY.k)$('#syncBox').open=true;
 const syMsg=t=>{$('#syS').textContent=t};
-const sySig=()=>JSON.stringify([S.items,S.del,S.seen,S.scan.seen,S.scan.hide,S.mail,S.maxBcc]);
-const syNz=o=>{const c={...o};delete c.at;return JSON.stringify(c)};
-function syncSoon(){if(syBusy||!SY.k||!SY.b)return;clearTimeout(syTm);syTm=setTimeout(()=>syncNow(true),4000)}
+const syDate=t=>new Date(t).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'});
+function syState(){const on=!!(SY.k&&SY.b),last=SY.at?syDate(SY.at):'';
+$('#syPill').textContent=!on?'☁ Synchro non configurée : données sur cet appareil seulement':syErr?'☁ Synchro en échec'+(last?' (dernière réussie le '+last+')':'')+' : touche ici':'☁ Synchro active'+(last?' · dernière le '+last:'');
+$('#saveSt').textContent=on?'☁ Synchro en ligne active sur cet appareil'+(last?' · dernière synchro réussie le '+last:' · pas encore réussie : ouvre « Synchro en ligne » puis « Synchroniser »')+'.':'⚠ Synchro en ligne non configurée sur cet appareil : tes données ne sont que sur cet appareil. Ouvre « ☁ Synchro en ligne entre appareils » pour relier ton PC et ton iPhone.'}
+$('#syPill').onclick=()=>{show('R');const d=$('#syncBox');d.open=true;d.scrollIntoView({block:'center'})};
+$('#syPill').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#syPill').click()}};
+syState();
+/* comparaison indépendante de l'ordre : deux appareils identiques n'écrivent plus rien dans le bin */
+const canon=v=>{if(Array.isArray(v)){const a=v.map(canon);if(a.every(x=>typeof x==='string'))return a.slice().sort();if(a.every(x=>x&&typeof x==='object'&&!Array.isArray(x)&&'id' in x))return a.slice().sort((x,y)=>String(x.id)<String(y.id)?-1:String(x.id)>String(y.id)?1:0);return a}
+if(v&&typeof v==='object'){const o={};Object.keys(v).sort().forEach(k=>{o[k]=canon(v[k])});return o}return v};
+const syNz=o=>{const c={...o};delete c.at;return JSON.stringify(canon(c))};
+/* taille : la limite gratuite de JSONBin est de 100 ko (en octets, pas en caractères) ; au-delà de 90 ko la charge est compressée (gzip) */
+const SY_MAX=90000,byt=s=>new TextEncoder().encode(s).length,hasGz=typeof CompressionStream==='function'&&typeof DecompressionStream==='function';
+async function gz(s){const b=new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());let t='';for(let i=0;i<b.length;i+=8192)t+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(t)}
+async function ungz(d){return new Response(new Blob([Uint8Array.from(atob(d),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
+async function syPack(){const f=buildExport(),g={...f},h={...f};delete g.scanRes;delete h.scanRes;delete h.empRes;
+for(const o of [f,g,h]){const s=JSON.stringify(o);if(byt(s)<=SY_MAX)return s;
+if(hasGz)try{const z=JSON.stringify({v:3,z:'gzip',d:await gz(s)});if(byt(z)<=SY_MAX)return z}catch(e){}}
+throw new Error('données trop volumineuses pour JSONBin (100 ko), même compressées : supprime des pistes inutiles')}
+async function syUnpack(r){if(r&&r.record&&r.metadata&&!r.items)r=r.record;
+if(r&&r.z==='gzip'&&typeof r.d==='string'){if(!hasGz)throw new Error('données compressées : mets à jour iOS / Safari (16.4 minimum) ou ouvre l’appli sur le PC');try{r=JSON.parse(await ungz(r.d))}catch(e){throw new Error('ce bin contient des données illisibles (bin d’un autre radar ?) : rien n’a été écrasé')}}return r}
+const syBlank=p=>!p||typeof p!=='object'||Object.keys(p).every(k=>k==='sample');
+/* fusion d'un bin distant : les modifications venues de l'autre appareil ne sont pas « annulables » et ne sont pas défaites par « Annuler » */
+function syMergeIn(p){syMerge=true;try{const h0=S.hist.slice(),b=new Map(S.items.map(i=>[i.id,JSON.stringify(i)]));applyImport(p);
+const a=new Map(S.items.map(i=>[i.id,JSON.stringify(i)])),ch=[...new Set([...b.keys(),...a.keys()])].filter(id=>b.get(id)!==a.get(id));
+try{S.hist=ch.length?h0.map(sn=>{const m=new Map(JSON.parse(sn).map(i=>[i.id,i]));ch.forEach(id=>{a.has(id)?m.set(id,JSON.parse(a.get(id))):m.delete(id)});return JSON.stringify([...m.values()])}):h0}catch(e){S.hist=h0}
+save()}finally{syMerge=false}}
+function syncSoon(){if(syMerge||!SY.k||!SY.b)return;if(syBusy){syDirty=true;return}clearTimeout(syTm);syTm=setTimeout(()=>syncNow(true),4000)}
 async function syncNow(quiet){
-if(syBusy)return;const k=$('#syK').value.trim(),b0=$('#syB').value.trim();
+if(syBusy)return;const k=$('#syK').value.trim(),b0=$('#syB').value.replace(/\s/g,'');
 if(!k){if(!quiet)flash('Colle ta clé JSONBin (Master Key) pour synchroniser.');return}
 syBusy=true;syMsg('Synchronisation…');
 const api='https://api.jsonbin.io/v3/b',H={'X-Master-Key':k};
-const call=async(u,o)=>{const r=await fetch(u,o);let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(r.status+' '+(j.message||''));return j};
+const call=async(u,o)=>{const r=await fetch(u,o);let j={};try{j=await r.json()}catch(e){}
+if(!r.ok)throw new Error(r.status===401||r.status===403?r.status+' clé JSONBin refusée (recopie la Master Key depuis jsonbin.io > API Keys)':r.status===404?'404 bin introuvable (vérifie l’ID du bin)':r.status===413?'413 données trop volumineuses pour la limite gratuite de JSONBin (100 ko)':r.status+' '+(j.message||''));return j};
 try{let b=b0,same=false;
-if(b){const p=await call(api+'/'+b+'/latest',{headers:{...H,'X-Bin-Meta':'false'}});
-if(p&&Array.isArray(p.items)){const s0=sySig(),h0=S.hist.slice();applyImport(p);if(sySig()===s0){S.hist=h0;save()}same=syNz(p)===syNz(buildExport())}}
-let body=JSON.stringify(buildExport());if(body.length>95000){const e0=buildExport();delete e0.scanRes;body=JSON.stringify(e0)}if(body.length>95000)throw new Error('données trop volumineuses (limite gratuite JSONBin : 100 ko)');
+if(b){const p=await syUnpack(await call(api+'/'+b+'/latest',{headers:{...H,'X-Bin-Meta':'false'}}));
+if(p&&Array.isArray(p.items)){syMergeIn(p);same=syNz(p)===syNz(buildExport())}
+else if(!syBlank(p))throw new Error('ce bin ne contient pas les données du radar IBODE (bin d’un autre radar ?) : rien n’a été écrasé. Laisse l’ID vide pour créer un bin dédié.')}
+const body=await syPack();
 if(!b){const j=await call(api,{method:'POST',headers:{...H,'Content-Type':'application/json','X-Bin-Private':'true','X-Bin-Name':'radar-ibode'},body});b=j.metadata.id;$('#syB').value=b}
 else if(!same)await call(api+'/'+b,{method:'PUT',headers:{...H,'Content-Type':'application/json'},body});
-SY={k,b};localStorage.setItem(SYK,JSON.stringify(SY));syLast=Date.now();
-syMsg('✓ Synchronisé le '+new Date().toLocaleString('fr-FR')+(b0?'':' · ID du bin à saisir sur l’autre appareil : '+b));
+SY={k,b,at:Date.now()};localStorage.setItem(SYK,JSON.stringify(SY));syLast=Date.now();syErr=false;
+syMsg('✓ Synchronisé le '+syDate(Date.now())+(b0?'':' · ID du bin à saisir sur l’autre appareil : '+b));
 if(!quiet||!b0)flash(b0?'Synchro en ligne terminée.':'Bin créé. Sur l’autre appareil : même clé + cet ID : '+b)}
-catch(e){syMsg('✗ '+e.message);if(!quiet)flash('Synchro en ligne impossible : '+e.message)}
-syBusy=false}
+catch(e){syErr=true;syMsg('✗ '+e.message);if(!quiet)flash('Synchro en ligne impossible : '+e.message)}
+syBusy=false;syState();if(syDirty){syDirty=false;syncSoon()}}
 $('#syGo').onclick=()=>syncNow(false);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SY.k&&SY.b&&Date.now()-syLast>60000)syncNow(true)});
+addEventListener('online',()=>{if(SY.k&&SY.b)syncNow(true)});
 /*GH-START*/
 /* Chiffrement « sealed box » (compatible libsodium / GitHub secrets) : BLAKE2b-24 + tweetnacl chargé à la demande */
 const B2IV=['6a09e667f3bcc908','bb67ae8584caa73b','3c6ef372fe94f82b','a54ff53a5f1d36f1','510e527fade682d1','9b05688c2b3e6c1f','1f83d9abfb41bd6b','5be0cd19137e2179'];

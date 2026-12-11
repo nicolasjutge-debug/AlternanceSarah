@@ -1,5 +1,17 @@
 # Radar alternance IBODE : scan quotidien automatique (gratuit)
 
+## Nouveautés v14 : synchro PC / iPhone vérifiée et complétée
+Fichiers modifiés : `index.html`, `sw.js`, `LISEZ-MOI.md` (ne remplace pas `offres.json`, que le scan met à jour chaque jour).
+- **Textes corrigés** : l'encadré « Où sont enregistrées mes données ? », le pied de page et ce fichier disaient à tort que les données ne sont pas partagées entre téléphone et ordinateur. La synchro en ligne (JSONBin) existait déjà pour les pistes, statuts, relances, modèles de mail et le dernier scan. Un indicateur « ☁ Synchro active / non configurée » sous le titre montre l'état réel sur chaque appareil (touche-le pour ouvrir le panneau de synchro).
+- **Résultats de l'onglet « Emploi 3ᵉ année »** : ils restaient sur l'appareil, ils sont maintenant synchronisés (et emportés par le fichier de secours).
+- **« Annuler »** : la synchro suivante défaisait l'annulation (suppression, modification, ajout). Corrigé, sans défaire ce qui vient de l'autre appareil.
+- **Modification faite pendant une synchro** : elle n'était envoyée qu'à la modification suivante. Elle part maintenant quelques secondes après.
+- **Écritures inutiles** : chaque synchro réécrivait le bin même sans changement (deux appareils identiques mais classés dans un ordre différent). Corrigé : on économise les requêtes du palier gratuit.
+- **Erreur 413** : la limite de 100 ko de JSONBin était comptée en caractères et non en octets (les accents comptent double). Corrigé, avec compression automatique (gzip) au-delà de 90 ko.
+- **Sécurité** : si l'ID saisi est celui d'un autre radar (BTS par exemple), l'appli refuse d'écrire et le dit : rien n'est écrasé.
+- **Messages d'erreur** explicites : clé JSONBin refusée, bin introuvable, appareil trop ancien pour décompresser.
+- Compatible avec la v13 : un appareil resté en v13 et un appareil en v14 peuvent se synchroniser sans perte (la v13 ne voit simplement pas les résultats « Emploi 3ᵉ année »).
+
 Sous « Scan quotidien », un encadré de diagnostic détaille chaque source après un scan : clés saisies ou non, nombre de recherches Groq abouties, résultats bruts, offres retenues ou écartées (avec des exemples), offres du fichier, total affiché.
 
 Un bouton rond « ↑ » apparaît en bas à droite dès que tu as descendu la page (iPhone compris, au-dessus de la barre d'accueil) : il te ramène en haut.
@@ -16,7 +28,7 @@ Dans « Scan quotidien », colle ta clé Groq (`gsk_…`) sur la ligne « Clé G
 Le scan GitHub (secrets IBODE_GROQ_KEY / IBODE_LBA_TOKEN) devient facultatif : il ne sert que pour un scan chaque jour appli fermée.
 
 ## Deux appareils : ce qui se synchronise
-Avec la synchro en ligne (même clé JSONBin + même ID de bin), les pistes, statuts, relances, offres vues ou masquées, modèles de mail **et le dernier scan** passent d'un appareil à l'autre. Au démarrage, l'appli synchronise d'abord, puis ne relance un scan que si le dernier a plus de 24 h : tu ne consommes pas deux fois ton quota Groq. Un « Scanner maintenant » synchronise d'abord, puis scanne ; deux scans faits en même temps sur deux appareils sont fusionnés à la synchro suivante. Un nouveau scan ajoute ses trouvailles à celles des précédents (même faites sur un autre appareil) : une offre n'est retirée qu'au bout de 21 jours, ou si le scan GitHub ne la contient plus. Les clés (Groq, La bonne alternance, JSONBin) se saisissent une fois par appareil et ne sont jamais envoyées dans le bin.
+Avec la synchro en ligne (même clé JSONBin + même ID de bin), les pistes, statuts, relances, offres vues ou masquées, modèles de mail, **le dernier scan et les résultats de l'onglet « Emploi 3ᵉ année »** passent d'un appareil à l'autre. Au démarrage, l'appli synchronise d'abord, puis ne relance un scan que si le dernier a plus de 24 h : tu ne consommes pas deux fois ton quota Groq. Un « Scanner maintenant » synchronise d'abord, puis scanne ; deux scans faits en même temps sur deux appareils sont fusionnés à la synchro suivante. Un nouveau scan ajoute ses trouvailles à celles des précédents (même faites sur un autre appareil) : une offre n'est retirée qu'au bout de 21 jours, ou si le scan GitHub ne la contient plus. Les clés (Groq, La bonne alternance, JSONBin) et la zone de recherche se saisissent une fois par appareil et ne sont jamais envoyées dans le bin. Sans synchro en ligne, rien ne passe d'un appareil à l'autre : utilise alors les boutons « Secours : exporter / importer un fichier ».
 
 ## Relances en copie cachée
 Onglet « Suivi candidatures » > « Préparer » : une fenêtre affiche les destinataires en Cci, l'objet et le message déjà remplis (modèle de relance modifiable dans « Modèle de mail »). Boutons : ouvrir dans la messagerie, Gmail, Outlook, copier les adresses ou le message, puis « Marquer comme envoyé ».
@@ -49,7 +61,7 @@ Le scan GitHub est facultatif : il tourne chaque jour appli fermée. GitHub le l
 - Les entrées marquées `"pinned": true` dans `offres.json` (CFA, écoles, offres saisies par Claude) sont conservées à chaque scan.
 - Si toutes les sources échouent, l'ancien fichier est gardé et l'erreur s'affiche dans l'appli.
 - GitHub peut désactiver les workflows planifiés d'un dépôt resté inactif longtemps : si le scan s'arrête, réactive-le dans l'onglet Actions.
-- Tes pistes et statuts restent dans ton navigateur ; seul `offres.json` (offres publiques) est dans le dépôt.
+- Sans synchro en ligne, tes pistes et statuts restent dans ton navigateur ; avec elle, ils sont fusionnés entre tes appareils par ton bin JSONBin privé. Jamais dans le dépôt GitHub : seul `offres.json` (offres publiques) y est.
 
 ## Envoyer les clés vers GitHub depuis l'appli
 Le scan quotidien s'exécute sur GitHub : il lit les **secrets** du dépôt, pas les champs de l'appli. Sans secret, rien ne se met à jour. L'encadré « 🔑 Envoyer mes clés vers GitHub » (section Scan quotidien) les crée pour toi : la clé est chiffrée dans le navigateur avant l'envoi (jamais en clair, jamais dans un fichier du dépôt public).
@@ -63,9 +75,12 @@ Sans jeton : les trois liens « Sans jeton » de l'encadré ouvrent directement 
 1. Sur jsonbin.io (compte gratuit) > API Keys : copie la **Master Key**. N'utilise **pas** le bin du radar BTS : le radar IBODE crée le sien.
 2. Premier appareil : dans « ☁ Synchro en ligne », colle la clé, laisse l'ID vide, « Synchroniser ». Un bin privé est créé et son **ID** s'affiche.
 3. Autre appareil : colle la même clé et cet ID, « Synchroniser ».
-4. Ensuite la synchro est automatique : à l'ouverture, au retour sur l'appli et 4 s après chaque modification. Pistes, statuts, dates d'envoi, relances, suppressions, modèle de mail et « max / mail » sont fusionnés : la version la plus récente de chaque piste gagne, rien n'est écrasé. Les clés ne figurent jamais dans les données synchronisées.
-5. Limite du palier gratuit JSONBin : 100 ko par bin (largement suffisant pour les pistes).
+4. Ensuite la synchro est automatique : à l'ouverture, au retour sur l'appli, au retour du réseau et 4 s après chaque modification (même faite pendant une synchro). Pistes, statuts, dates d'envoi, relances, suppressions, modèle de mail et « max / mail » sont fusionnés : la version la plus récente de chaque piste gagne, rien n'est écrasé. Les clés ne figurent jamais dans les données synchronisées.
+5. Limite du palier gratuit JSONBin : 100 ko par bin. Au-delà de 90 ko, l'appli compresse automatiquement les données (gzip) ; si l'écriture reste impossible, elle l'affiche au lieu d'échouer en silence. « Annuler » reste valable après une synchro.
+6. Si l'ID saisi est celui d'un autre radar (BTS), l'appli refuse d'écrire : laisse l'ID vide pour créer un bin dédié.
+7. **iPhone** : l'appli installée sur l'écran d'accueil (Partager > Sur l'écran d'accueil) a son propre stockage, distinct de Safari : saisis-y la clé et l'ID une fois. Safari peut effacer les données d'un site peu visité ; avec la synchro, elles reviennent à la prochaine ouverture.
+8. L'indicateur sous le titre (« ☁ Synchro active · dernière le … ») montre si l'appareil est bien relié ; « Synchro en échec » signale un problème (clé, ID, réseau).
 - Les boutons « Secours : exporter / importer un fichier » restent disponibles en dépannage.
 
 ## Emploi pendant les études (étudiante infirmière 3ᵉ année, Rennes)
-Onglet « 💼 Emploi 3ᵉ année » : 4 recherches web Groq (aide-soignante ou faisant fonction en cliniques, CHU et EHPAD ; contrat d'allocation d'études ; pré-embauche infirmière diplômée 2027 ; CDD, vacations et missions d'été). Même clé Groq que le radar IBODE (ligne « Clé Groq »). Seules les offres de Rennes et alentours sont gardées ; les résultats sans lien https ou hors sujet sont écartés. Chaque carte propose « Voir l'annonce », « Ajouter au suivi » et « Masquer ». Les résultats restent sur l'appareil pendant 45 jours et ne sont pas synchronisés. Le scan GitHub ne couvre que l'alternance IBODE. Les liens sont fournis par l'IA : vérifie chaque annonce.
+Onglet « 💼 Emploi 3ᵉ année » : 4 recherches web Groq (aide-soignante ou faisant fonction en cliniques, CHU et EHPAD ; contrat d'allocation d'études ; pré-embauche infirmière diplômée 2027 ; CDD, vacations et missions d'été). Même clé Groq que le radar IBODE (ligne « Clé Groq »). Seules les offres de Rennes et alentours sont gardées ; les résultats sans lien https ou hors sujet sont écartés. Chaque carte propose « Voir l'annonce », « Ajouter au suivi » et « Masquer ». Les résultats sont conservés 45 jours et suivent la synchro en ligne (JSONBin) : une recherche faite sur le PC apparaît aussi sur l'iPhone ; la clé Groq reste propre à chaque appareil. Le scan GitHub ne couvre que l'alternance IBODE. Les liens sont fournis par l'IA : vérifie chaque annonce.
