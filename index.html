@@ -137,6 +137,7 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <p class="meta" id="scanInfo"></p>
 <p class="src" id="scanDiag" style="white-space:pre-line"></p>
 <p class="src"><b>Clé Groq</b> (recherche web des offres, gardée sur cet appareil) : <b id="groqSt">à remplir</b></p>
+<label class="src" style="display:flex;gap:6px;align-items:flex-start;font-size:13px"><input type="checkbox" id="gSync" checked style="width:auto;flex:0 0 auto;margin-top:3px"> <span>☁ Synchroniser la clé Groq avec mes autres appareils (via ton bin JSONBin privé, si la synchro est active)</span></label>
 <div class="bar">
 <input id="groqKey" type="password" autocomplete="off" placeholder="Clé Groq (gsk_…) : recherche web" aria-label="Clé Groq">
 <input id="scanUrl" type="url" placeholder="Option : adresse de offres.json (scan quotidien)" aria-label="Adresse du fichier d’offres">
@@ -212,7 +213,7 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <p class="src">Dates relevées sur les sites de l’Université de Rennes et de la PFPS du CHU de Rennes le 9 décembre 2026 : à vérifier avant d’agir.</p>
 </details>
 <details class="ad" id="saveBox"><summary>Où sont enregistrées mes données ?</summary>
-<p class="src">Tes pistes, annonces Hublo, statuts, relances, modèles de mail, dernier scan et offres emploi sont enregistrés dans ce navigateur, sur cet appareil. Si tu actives la synchro (bouton ☁), une copie est aussi envoyée dans ton bin JSONBin privé : PC et iPhone se mettent alors à jour automatiquement (à l’ouverture, au retour sur l’appli et peu après chaque modification). Sans synchro, rien ne quitte l’appareil et rien n’est partagé entre ton téléphone et ton ordinateur : utilise « Secours : exporter / importer un fichier ». Les clés (Groq, JSONBin) restent sur l’appareil et ne vont jamais dans le bin ; le jeton GitHub n’est jamais conservé. Dans le fichier de secours, elles ne figurent que si la case « Inclure mes clés » est cochée : le fichier les contient alors en clair, garde-le pour toi. Vider les données du navigateur efface la copie locale ; la copie en ligne reste. Le fichier <code>offres.json</code> est lu à l’ouverture, à côté de l’appli : il contient les offres trouvées par le dernier scan.</p>
+<p class="src">Tes pistes, annonces Hublo, statuts, relances, modèles de mail, dernier scan et offres emploi sont enregistrés dans ce navigateur, sur cet appareil. Si tu actives la synchro (bouton ☁), une copie est aussi envoyée dans ton bin JSONBin privé : PC et iPhone se mettent alors à jour automatiquement (à l’ouverture, au retour sur l’appli et peu après chaque modification). Sans synchro, rien ne quitte l’appareil et rien n’est partagé entre ton téléphone et ton ordinateur : utilise « Secours : exporter / importer un fichier ». La clé JSONBin et l’ID du bin restent sur l’appareil et ne vont jamais dans le bin ; la clé Groq, elle, suit la synchro dans ton bin privé tant que la case « Synchroniser la clé Groq » est cochée (décoche-la pour la garder uniquement ici et la retirer du bin) ; le jeton GitHub n’est jamais conservé. Dans le fichier de secours, elles ne figurent que si la case « Inclure mes clés » est cochée : le fichier les contient alors en clair, garde-le pour toi. Vider les données du navigateur efface la copie locale ; la copie en ligne reste. Le fichier <code>offres.json</code> est lu à l’ouverture, à côté de l’appli : il contient les offres trouvées par le dernier scan.</p>
 </details>
 
 <details class="ad" id="discBox"><summary>Trouver de nouveaux employeurs et CFA</summary>
@@ -401,7 +402,7 @@ if(empNew){try{drawEmp()}catch(e){}}
 const ae=document.activeElement;
 if(!quiet||(cfg&&!(ae&&ae.matches&&ae.matches('#mSub,#mBody,#rSub,#rBody')))){$('#mSub').value=S.mail.subj;$('#mBody').value=S.mail.body;$('#mPre').checked=!!S.mail.pre;fillR()}
 return L.length}
-/* Clés (Groq, JSONBin) : seulement dans le fichier de secours, case « Inclure mes clés » cochée. Jamais dans buildExport() : elles ne partent donc pas dans le bin et ne reviennent jamais d'une fusion */
+/* Clés (Groq, JSONBin) : dans le fichier de secours si « Inclure mes clés » est cochée. Jamais dans buildExport() ; la clé Groq est ajoutée au corps envoyé au bin par syncNow (case gSync), la clé JSONBin jamais */
 const KEYRE={g:/^gsk_\w+$/,k:/^\S{8,300}$/,b:/^[\w-]{6,64}$/};
 function keysForExport(){const g=($('#groqKey').value.trim()||sc().gkey||'').trim(),k=($('#syK').value.trim()||SY.k||'').trim(),b=($('#syB').value.trim()||SY.b||'').trim(),o={};
 if(KEYRE.g.test(g))o.groq=g;if(KEYRE.k.test(k))o.jsonbinKey=k;if(KEYRE.b.test(b))o.jsonbinBin=b;return o}
@@ -413,7 +414,7 @@ const cg=sc().gkey||'',ck=SY.k||'',cb=SY.b||'',dif=[[g,cg,'clé Groq'],[k,ck,'cl
 if(!dif.length)return' Les clés du fichier sont déjà celles de cet appareil.';
 const noms=dif.map(x=>x[2]).join(', ');
 if(!confirm('Ce fichier contient : '+noms+'. '+(dif.some(x=>x[1])?'Remplacer les valeurs de cet appareil ?':'Les enregistrer sur cet appareil ?')))return' Clés du fichier ignorées.';
-if(g&&g!==cg){sc().gkey=g;$('#groqKey').value=g;$('#groqSt').textContent='✓ enregistrée sur cet appareil';save()}
+if(g&&g!==cg){sc().gkey=g;sc().gkeyAt=Date.now();$('#groqKey').value=g;$('#groqSt').textContent='✓ enregistrée sur cet appareil';save();gkReport()}
 if((k&&k!==ck)||(b&&b!==cb)){SY={k:k||ck,b:b||cb};try{localStorage.setItem(SYK,JSON.stringify(SY))}catch(e){}$('#syK').value=SY.k;$('#syB').value=SY.b;
 if(SY.k&&SY.b)syncNow(true);else syMsg('Clés restaurées depuis le fichier : clique sur « Synchroniser ».','off')}
 return' Clés restaurées : '+noms+'.'}catch(e){return' Les clés du fichier n’ont pas pu être restaurées.'}}
@@ -454,9 +455,13 @@ let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(r.status+' · '
 try{let b=b0,rem=null;
 if(b){const p=await call(api+'/'+b+'/latest',{headers:{...H,'X-Bin-Meta':'false'}});rem=p;
 if(p&&p.app&&p.app!=='radar-ibode')throw new Error('ce bin appartient à une autre appli : crée un bin dédié à ce radar (laisse l’ID vide)');
-if(p&&Array.isArray(p.items)){const s0=sySig();syApply=true;try{applyImport(p,true)}finally{syApply=false}if(sySig()!==s0)safeDraw()}
+if(p&&Array.isArray(p.items)){const s0=sySig();syApply=true;try{applyImport(p,true)}finally{syApply=false}if(sySig()!==s0)safeDraw();
+/* Clé Groq synchronisée : adoptée si cet appareil n'en a pas, ou si celle du bin est plus récente (horodatage gkeyAt) */
+if(sc().gsync!==0){if(sc().gkey&&!sc().gkeyAt)sc().gkeyAt=1;const rk=typeof p.groqKey==='string'&&KEYRE.g.test(p.groqKey)?p.groqKey:'';
+if(rk&&rk!==(sc().gkey||'')&&((p.groqAt||0)>(sc().gkeyAt||0)||(!sc().gkey&&!sc().gkeyAt))){sc().gkey=rk;sc().gkeyAt=p.groqAt||1;$('#groqKey').value=rk;$('#groqSt').textContent='✓ enregistrée sur cet appareil';syApply=true;try{save()}finally{syApply=false}gkPersist();flash('Clé Groq récupérée depuis ta synchro.')}}}
 else if(p&&Object.keys(p).some(x=>x!=='sample'))throw new Error('ce bin contient autre chose que les données du radar IBODE : crée un bin dédié (laisse l’ID vide)')}
-const ex=buildExport();let body=JSON.stringify(ex);
+const ex=buildExport();if(sc().gsync!==0){ex.groqAt=sc().gkeyAt||0;if(KEYRE.g.test(sc().gkey||''))ex.groqKey=sc().gkey}
+let body=JSON.stringify(ex);
 if(sz(body)>95000){delete ex.emp;body=JSON.stringify(ex)}
 if(sz(body)>95000){delete ex.scanRes;body=JSON.stringify(ex)}
 if(sz(body)>95000)throw new Error('données trop volumineuses (limite gratuite JSONBin : 100 ko)');
@@ -514,6 +519,28 @@ const j=Math.ceil((new Date('2027-09-01')-new Date())/864e5);
 if(j>0)$('#sub').textContent='Rentrée visée : septembre 2027 · il reste '+j+' jours';
 let D=null;
 const sc=()=>S.scan;
+/* Clé Groq : 3 emplacements, relus pour vérifier (état de l'appli, copie localStorage, IndexedDB) — elle survit si l'un est perdu, et on te dit la vérité si aucun ne tient */
+const GK2='radar-ibode-groq';
+const gkParse=r=>{if(!r||typeof r!=='string')return null;try{const o=JSON.parse(r);if(o&&typeof o.k==='string')return{k:o.k,at:+o.at||0}}catch(e){}return null};
+const gkTO=(p,ms)=>Promise.race([Promise.resolve(p),new Promise(r=>setTimeout(()=>r(null),ms))]);
+const idbO=()=>new Promise((res,rej)=>{try{const r=indexedDB.open('radar_ibode_keys',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});
+const idbS=async raw=>{try{const db=await idbO();return await new Promise(res=>{const tx=db.transaction('kv','readwrite');tx.objectStore('kv').put(raw,'groq');tx.oncomplete=()=>{db.close();res(true)};tx.onerror=tx.onabort=()=>{db.close();res(false)}})}catch(e){return false}};
+const idbG=async()=>{try{const db=await idbO();return await new Promise(res=>{const q=db.transaction('kv').objectStore('kv').get('groq');q.onsuccess=()=>{db.close();res(q.result||null)};q.onerror=()=>{db.close();res(null)}})}catch(e){return null}};
+async function gkPersist(){const g=sc().gkey||'',at=sc().gkeyAt||0,raw=JSON.stringify({v:1,k:g,at}),pl=[];
+try{const o=JSON.parse(localStorage.getItem(KEY)||'null');if(o&&o.scan&&(o.scan.gkey||'')===g)pl.push('état de l’appli')}catch(e){}
+try{localStorage.setItem(GK2,raw);if(localStorage.getItem(GK2)===raw)pl.push('copie navigateur')}catch(e){}
+if(await gkTO(idbS(raw),3000)){const b=gkParse(await gkTO(idbG(),3000));if(b&&b.k===g&&b.at===at)pl.push('base locale')}
+try{if(g&&navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+return pl}
+async function gkReport(){const pl=await gkPersist(),g=sc().gkey||'';
+if(!g){$('#groqSt').textContent='à remplir';return pl}
+if(pl.length)$('#groqSt').textContent='✓ enregistrée et vérifiée ('+pl.join(', ')+')';
+else{$('#groqSt').textContent='✗ NON conservée : le navigateur bloque le stockage (aperçu de fichier ? navigation privée ?). Elle ne vaut que jusqu’à la fermeture : ouvre l’appli depuis son adresse web habituelle, et garde un fichier de secours (Exporter, case « Inclure mes clés »).';flash('Clé Groq non conservée : stockage du navigateur bloqué.')}
+return pl}
+async function gkRecover(){try{const a={k:sc().gkey||'',at:sc().gkeyAt||0},b=gkParse(localStorage.getItem(GK2)),c=gkParse(await gkTO(idbG(),3000));let best=null;
+for(const r of [b,c])if(r&&(!best||r.at>best.at))best=r;
+if(best&&best.k!==a.k&&(best.at>a.at||(!a.k&&best.k&&!a.at))){sc().gkey=best.k;sc().gkeyAt=best.at;$('#groqKey').value=best.k;$('#groqSt').textContent=best.k?'✓ enregistrée sur cet appareil':'à remplir';save()}
+await gkPersist()}catch(e){}}
 function renderLinks(){const fr=zoneOf()==='fr',A=(u,t,id)=>`<a target="_blank" rel="noopener"${id?` id="${id}"`:''} href="${u}">${t}</a>`;
 const L=[];
 if(fr){L.push(A('https://labonnealternance.apprentissage.beta.gouv.fr/recherche-emploi?romes=J1504&scope=all','La bonne alternance : infirmier de bloc, France entière'));
@@ -655,8 +682,9 @@ $('#empGo').onclick=scanEmp;
 $('#empSeen').onclick=()=>{((sc().emp&&sc().emp.list)||[]).forEach(x=>{if(!sc().seen.includes(x.id))sc().seen.push(x.id)});save();drawEmp()};
 $('#empLinks').innerHTML='Recherches prêtes, sans clé : '+[['Indeed','https://fr.indeed.com/jobs?q=aide-soignant+%C3%A9tudiant+infirmier&l=Rennes+%2835%29'],['France Travail','https://candidat.francetravail.fr/offres/recherche?motsCles=aide-soignant&lieux=35238'],['Hellowork','https://www.hellowork.com/fr-fr/emploi/recherche.html?k=aide-soignant&l=Rennes']].map(([t,u])=>`<a target="_blank" rel="noopener" href="${u}">${t}</a>`).join(' · ');
 drawEmp();
-$('#scanSave').onclick=()=>{const v=$('#scanUrl').value.trim(),g=$('#groqKey').value.trim();if(v&&!okUrl(v))return flash('Adresse invalide.');if(g&&!/^gsk_/.test(g))return flash('Une clé Groq commence par gsk_.');sc().url=v;delete sc().key;sc().gkey=g;$('#groqSt').textContent=g?'✓ enregistrée sur cet appareil':'à remplir';delete sc().gmodel;save();scan(true)};
+$('#scanSave').onclick=()=>{const v=$('#scanUrl').value.trim(),g=$('#groqKey').value.trim();if(v&&!okUrl(v))return flash('Adresse invalide.');if(g&&!/^gsk_/.test(g))return flash('Une clé Groq commence par gsk_.');sc().url=v;delete sc().key;if(g!==(sc().gkey||''))sc().gkeyAt=Date.now();sc().gkey=g;$('#groqSt').textContent=g?'✓ enregistrée sur cet appareil':'à remplir';delete sc().gmodel;save();gkReport();scan(true)};
 $('#scanNow').onclick=()=>scan(true);
+$('#gSync').checked=sc().gsync!==0;$('#gSync').onchange=e=>{sc().gsync=e.target.checked?1:0;save()};
 $('#scanSeen').onclick=()=>{if(!D)return;[...(D.jobs||[]),...(D.recruiters||[])].forEach(x=>{if(!sc().seen.includes(x.id))sc().seen.push(x.id)});save();drawScan()};
 document.addEventListener('click',e=>{const c=e.target.closest('[data-sid]');if(!c)return;
 const id=c.dataset.sid,x=[...((D&&D.jobs)||[]),...((D&&D.recruiters)||[]),...((sc().emp&&sc().emp.list)||[])].find(y=>y.id===id);if(!x)return;
@@ -768,7 +796,7 @@ const topB=$('#top'),onScroll=()=>topB.classList.toggle('on',(window.scrollY||do
 addEventListener('scroll',onScroll,{passive:true});onScroll();
 topB.onclick=()=>window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
 draw();if(sc().cache){D=sc().cache;drawScan()}
-(SY.k&&SY.b?Promise.race([syncNow(true),new Promise(r=>setTimeout(r,8000))]):Promise.resolve()).then(()=>scan(false));
+gkRecover().then(()=>SY.k&&SY.b?Promise.race([syncNow(true),new Promise(r=>setTimeout(r,8000))]):Promise.resolve()).then(()=>scan(false));
 </script>
 </body>
 </html>
