@@ -139,7 +139,7 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <p class="src"><b>Clé Groq</b> (recherche web des offres, gardée sur cet appareil) : <b id="groqSt">à remplir</b></p>
 <label class="src" style="display:flex;gap:6px;align-items:flex-start;font-size:13px"><input type="checkbox" id="gSync" checked style="width:auto;flex:0 0 auto;margin-top:3px"> <span>☁ Synchroniser la clé Groq avec mes autres appareils (via ton bin JSONBin privé, si la synchro est active)</span></label>
 <div class="bar">
-<input id="groqKey" type="password" autocomplete="off" placeholder="Clé Groq (gsk_…) : recherche web" aria-label="Clé Groq">
+<input id="groqKey" type="password" autocomplete="off" placeholder="Clé Groq (gsk_…) : recherche web" aria-label="Clé Groq"><button id="gkEye" type="button" aria-label="Afficher ou masquer la clé Groq">👁 Afficher</button><button id="gkCopy" type="button">📋 Copier la clé</button>
 <input id="scanUrl" type="url" placeholder="Option : adresse de offres.json (scan quotidien)" aria-label="Adresse du fichier d’offres">
 <select id="scanZone" aria-label="Zone de recherche"><option value="fr">France entière</option><option value="rennes">Autour de Rennes (60 km)</option></select>
 <button id="scanSave" type="button">Enregistrer</button>
@@ -240,7 +240,9 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <p class="src" style="margin:-4px 0 10px">Case cochée : le fichier contient tes clés en clair (utile pour changer d’appareil ou réinstaller l’appli). Garde-le pour toi.</p>
 <details class="ad" id="syncBox"><summary>☁ Synchro en ligne entre appareils (PC, iPhone)</summary>
 <p class="src">Sans synchro, tes données restent sur cet appareil. Avec elle, PC et iPhone partagent les mêmes pistes, statuts, relances, modèles de mail, dernier scan et offres emploi : même clé JSONBin + même ID de bin sur chaque appareil. Premier appareil : laisse l’ID vide, un bin privé est créé et son ID s’affiche (bouton « Copier l’ID »). Autre appareil : même clé + cet ID. Ensuite tout se synchronise seul : à l’ouverture, au retour sur l’appli, au retour du réseau et quelques secondes après chaque modification. Fusion sans écrasement : la modification la plus récente de chaque piste l’emporte. Sur iPhone, l’appli ajoutée à l’écran d’accueil a son propre stockage, distinct de Safari : saisis la clé et l’ID dans l’appli elle-même, ou importe-y un fichier de secours exporté avec les clés.</p>
-<div class="bar"><input id="syK" type="password" autocomplete="off" placeholder="Clé JSONBin (Master Key)" aria-label="Clé JSONBin"><input id="syB" autocomplete="off" placeholder="ID du bin (vide = en créer un)" aria-label="ID du bin"><button id="syGo" type="button">Synchroniser</button><button id="syCopy" type="button">Copier l’ID</button><button id="syOff" type="button">Arrêter sur cet appareil</button></div>
+<div class="bar"><input id="syK" type="password" autocomplete="off" placeholder="Clé JSONBin (Master Key)" aria-label="Clé JSONBin"><button id="syEye" type="button" aria-label="Afficher ou masquer la clé JSONBin">👁 Afficher</button><button id="syKCopy" type="button">📋 Copier la clé</button><input id="syB" autocomplete="off" placeholder="ID du bin (vide = en créer un)" aria-label="ID du bin"><button id="syGo" type="button">Synchroniser</button><button id="syCopy" type="button">Copier l’ID</button><button id="syOff" type="button">Arrêter sur cet appareil</button></div>
+<p class="src"><b>Passer sur un autre appareil (iPhone → PC) :</b> copie toute la config ici, envoie-la-toi (Notes, e-mail, AirDrop…), puis colle-la sur l’autre appareil. Elle contient tes clés en clair : ne la partage avec personne.</p>
+<div class="bar"><button id="cfgCopy" type="button">📋 Copier ma config (Groq + JSONBin + ID)</button><input id="cfgPaste" autocomplete="off" spellcheck="false" placeholder="Autre appareil : colle ici la config copiée" aria-label="Config à importer"><button id="cfgImport" type="button">📥 Importer la config</button></div>
 <p class="meta" id="syS" role="status"></p></details>
 <div id="msg" role="status"></div>
 <p class="empty" id="count"></p>
@@ -796,6 +798,29 @@ const topB=$('#top'),onScroll=()=>topB.classList.toggle('on',(window.scrollY||do
 addEventListener('scroll',onScroll,{passive:true});onScroll();
 topB.onclick=()=>window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
 draw();if(sc().cache){D=sc().cache;drawScan()}
+/* Clés visibles et copiables (champs masqués sur iPhone) + transfert de la config vers un autre appareil */
+{const eye=(i,b)=>{b.onclick=()=>{const h=i.type==='password';i.type=h?'text':'password';b.textContent=h?'🙈 Masquer':'👁 Afficher'}};
+eye($('#groqKey'),$('#gkEye'));eye($('#syK'),$('#syEye'));
+const cp=async(t,what)=>{if(!t){flash('Rien à copier : '+what+' n’est pas encore saisie.');return}
+try{await navigator.clipboard.writeText(t);flash(what+' copiée : colle-la sur l’autre appareil.')}
+catch(e){window.prompt('Copie automatique impossible — appuie longuement sur le texte, sélectionne tout et copie :',t)}};
+$('#gkCopy').onclick=()=>cp($('#groqKey').value.trim()||sc().gkey||'','La clé Groq');
+$('#syKCopy').onclick=()=>cp($('#syK').value.trim()||SY.k||'','La clé JSONBin');
+$('#cfgCopy').onclick=()=>{const g=$('#groqKey').value.trim()||sc().gkey||'',k=$('#syK').value.trim()||SY.k||'',b=$('#syB').value.trim()||SY.b||'';
+const L=['Radar IBODE — config'];if(g)L.push('Groq: '+g);if(k)L.push('JSONBin: '+k);if(b)L.push('Bin ID: '+b);
+if(L.length<2){flash('Aucune clé enregistrée sur cet appareil.');return}
+cp(L.join('\n'),'La config')};
+$('#cfgImport').onclick=()=>{const t=$('#cfgPaste').value;if(!t.trim()){flash('Colle d’abord la config copiée sur l’autre appareil.');return}
+const m=(re)=>{const r=t.match(re);return r?r[1].trim():''};
+const g=(t.match(/gsk_\w+/)||[''])[0],k=m(/(?:JSONBin|Master\s*Key)\s*:\s*(\S+)/i),b=m(/Bin\s*ID\s*:\s*([\w-]+)/i);
+const okG=KEYRE.g.test(g)?g:'',okK=KEYRE.k.test(k)?k:'',okB=KEYRE.b.test(b)?b:'';
+if(!(okG||okK||okB)){flash('Rien de reconnu dans ce texte : colle la config telle que copiée (lignes « Groq: … », « JSONBin: … », « Bin ID: … »).');return}
+const cg=sc().gkey||'',ck=SY.k||'',cb=SY.b||'',dif=[[okG,cg,'clé Groq'],[okK,ck,'clé JSONBin'],[okB,cb,'ID du bin']].filter(x=>x[0]&&x[0]!==x[1]);
+if(!dif.length){flash('Cette config est déjà celle de cet appareil.');$('#cfgPaste').value='';return}
+if(dif.some(x=>x[1])&&!confirm('Remplacer sur cet appareil : '+dif.map(x=>x[2]).join(', ')+' ?'))return;
+if(okG&&okG!==cg){sc().gkey=okG;sc().gkeyAt=Date.now();$('#groqKey').value=okG;$('#groqSt').textContent='✓ enregistrée sur cet appareil';save();gkReport()}
+if((okK&&okK!==ck)||(okB&&okB!==cb)){SY={k:okK||ck,b:okB||cb};try{localStorage.setItem(SYK,JSON.stringify(SY))}catch(e){}$('#syK').value=SY.k;$('#syB').value=SY.b;if(SY.k&&SY.b)syncNow(true);else syMsg('Clés importées : clique sur « Synchroniser ».','off')}
+$('#cfgPaste').value='';flash('Config importée : '+dif.map(x=>x[2]).join(', ')+'.')}}
 gkRecover().then(()=>SY.k&&SY.b?Promise.race([syncNow(true),new Promise(r=>setTimeout(r,8000))]):Promise.resolve()).then(()=>scan(false));
 </script>
 </body>
