@@ -212,7 +212,7 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <p class="src">Dates relevées sur les sites de l’Université de Rennes et de la PFPS du CHU de Rennes le 9 décembre 2026 : à vérifier avant d’agir.</p>
 </details>
 <details class="ad" id="saveBox"><summary>Où sont enregistrées mes données ?</summary>
-<p class="src">Tes pistes, annonces Hublo, statuts, relances, modèles de mail, dernier scan et offres emploi sont enregistrés dans ce navigateur, sur cet appareil. Si tu actives la synchro (bouton ☁), une copie est aussi envoyée dans ton bin JSONBin privé : PC et iPhone se mettent alors à jour automatiquement (à l’ouverture, au retour sur l’appli et peu après chaque modification). Sans synchro, rien ne quitte l’appareil et rien n’est partagé entre ton téléphone et ton ordinateur : utilise « Secours : exporter / importer un fichier ». Les clés (Groq, JSONBin, GitHub) restent sur l’appareil et ne vont jamais dans le bin. Vider les données du navigateur efface la copie locale ; la copie en ligne reste. Le fichier <code>offres.json</code> est lu à l’ouverture, à côté de l’appli : il contient les offres trouvées par le dernier scan.</p>
+<p class="src">Tes pistes, annonces Hublo, statuts, relances, modèles de mail, dernier scan et offres emploi sont enregistrés dans ce navigateur, sur cet appareil. Si tu actives la synchro (bouton ☁), une copie est aussi envoyée dans ton bin JSONBin privé : PC et iPhone se mettent alors à jour automatiquement (à l’ouverture, au retour sur l’appli et peu après chaque modification). Sans synchro, rien ne quitte l’appareil et rien n’est partagé entre ton téléphone et ton ordinateur : utilise « Secours : exporter / importer un fichier ». Les clés (Groq, JSONBin) restent sur l’appareil et ne vont jamais dans le bin ; le jeton GitHub n’est jamais conservé. Dans le fichier de secours, elles ne figurent que si la case « Inclure mes clés » est cochée : le fichier les contient alors en clair, garde-le pour toi. Vider les données du navigateur efface la copie locale ; la copie en ligne reste. Le fichier <code>offres.json</code> est lu à l’ouverture, à côté de l’appli : il contient les offres trouvées par le dernier scan.</p>
 </details>
 
 <details class="ad" id="discBox"><summary>Trouver de nouveaux employeurs et CFA</summary>
@@ -234,9 +234,11 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <button id="exp" type="button">Secours : exporter un fichier</button>
 <button id="impb" type="button">Secours : importer un fichier</button>
 <input id="imp" type="file" accept=".json,application/json" hidden>
+<label style="display:flex;gap:6px;align-items:center;flex:0 0 auto;font-size:13px"><input type="checkbox" id="expKeys" checked style="width:auto;flex:0 0 auto"> Inclure mes clés (Groq, JSONBin) dans le fichier</label>
 </div>
+<p class="src" style="margin:-4px 0 10px">Case cochée : le fichier contient tes clés en clair (utile pour changer d’appareil ou réinstaller l’appli). Garde-le pour toi.</p>
 <details class="ad" id="syncBox"><summary>☁ Synchro en ligne entre appareils (PC, iPhone)</summary>
-<p class="src">Sans synchro, tes données restent sur cet appareil. Avec elle, PC et iPhone partagent les mêmes pistes, statuts, relances, modèles de mail, dernier scan et offres emploi : même clé JSONBin + même ID de bin sur chaque appareil. Premier appareil : laisse l’ID vide, un bin privé est créé et son ID s’affiche (bouton « Copier l’ID »). Autre appareil : même clé + cet ID. Ensuite tout se synchronise seul : à l’ouverture, au retour sur l’appli, au retour du réseau et quelques secondes après chaque modification. Fusion sans écrasement : la modification la plus récente de chaque piste l’emporte. Sur iPhone, l’appli ajoutée à l’écran d’accueil a son propre stockage, distinct de Safari : saisis la clé et l’ID dans l’appli elle-même.</p>
+<p class="src">Sans synchro, tes données restent sur cet appareil. Avec elle, PC et iPhone partagent les mêmes pistes, statuts, relances, modèles de mail, dernier scan et offres emploi : même clé JSONBin + même ID de bin sur chaque appareil. Premier appareil : laisse l’ID vide, un bin privé est créé et son ID s’affiche (bouton « Copier l’ID »). Autre appareil : même clé + cet ID. Ensuite tout se synchronise seul : à l’ouverture, au retour sur l’appli, au retour du réseau et quelques secondes après chaque modification. Fusion sans écrasement : la modification la plus récente de chaque piste l’emporte. Sur iPhone, l’appli ajoutée à l’écran d’accueil a son propre stockage, distinct de Safari : saisis la clé et l’ID dans l’appli elle-même, ou importe-y un fichier de secours exporté avec les clés.</p>
 <div class="bar"><input id="syK" type="password" autocomplete="off" placeholder="Clé JSONBin (Master Key)" aria-label="Clé JSONBin"><input id="syB" autocomplete="off" placeholder="ID du bin (vide = en créer un)" aria-label="ID du bin"><button id="syGo" type="button">Synchroniser</button><button id="syCopy" type="button">Copier l’ID</button><button id="syOff" type="button">Arrêter sur cet appareil</button></div>
 <p class="meta" id="syS" role="status"></p></details>
 <div id="msg" role="status"></div>
@@ -399,11 +401,30 @@ if(empNew){try{drawEmp()}catch(e){}}
 const ae=document.activeElement;
 if(!quiet||(cfg&&!(ae&&ae.matches&&ae.matches('#mSub,#mBody,#rSub,#rBody')))){$('#mSub').value=S.mail.subj;$('#mBody').value=S.mail.body;$('#mPre').checked=!!S.mail.pre;fillR()}
 return L.length}
-$('#exp').onclick=async()=>{const blob=new Blob([JSON.stringify(buildExport(),null,1)],{type:'application/json'}),f=new File([blob],'radar-ibode-sync.json',{type:'application/json'});
-try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Radar IBODE – synchro'});flash('Fichier de synchro partagé : enregistre-le dans Fichiers ou envoie-le à l’autre appareil.');return}}catch(e){if(e&&e.name==='AbortError')return}
-const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);flash('Fichier de synchro exporté : importe-le sur l’autre appareil.')};
+/* Clés (Groq, JSONBin) : seulement dans le fichier de secours, case « Inclure mes clés » cochée. Jamais dans buildExport() : elles ne partent donc pas dans le bin et ne reviennent jamais d'une fusion */
+const KEYRE={g:/^gsk_\w+$/,k:/^\S{8,300}$/,b:/^[\w-]{6,64}$/};
+function keysForExport(){const g=($('#groqKey').value.trim()||sc().gkey||'').trim(),k=($('#syK').value.trim()||SY.k||'').trim(),b=($('#syB').value.trim()||SY.b||'').trim(),o={};
+if(KEYRE.g.test(g))o.groq=g;if(KEYRE.k.test(k))o.jsonbinKey=k;if(KEYRE.b.test(b))o.jsonbinBin=b;return o}
+/* Restauration depuis un fichier choisi par la personne : confirmation dès que cela change une valeur de cet appareil */
+function restoreKeys(KS){try{if(!KS||typeof KS!=='object')return'';
+const pk=(v,re)=>typeof v==='string'&&re.test(v.trim())?v.trim():'',g=pk(KS.groq,KEYRE.g),k=pk(KS.jsonbinKey,KEYRE.k),b=pk(KS.jsonbinBin,KEYRE.b);
+if(!(g||k||b))return'';
+const cg=sc().gkey||'',ck=SY.k||'',cb=SY.b||'',dif=[[g,cg,'clé Groq'],[k,ck,'clé JSONBin'],[b,cb,'ID du bin']].filter(x=>x[0]&&x[0]!==x[1]);
+if(!dif.length)return' Les clés du fichier sont déjà celles de cet appareil.';
+const noms=dif.map(x=>x[2]).join(', ');
+if(!confirm('Ce fichier contient : '+noms+'. '+(dif.some(x=>x[1])?'Remplacer les valeurs de cet appareil ?':'Les enregistrer sur cet appareil ?')))return' Clés du fichier ignorées.';
+if(g&&g!==cg){sc().gkey=g;$('#groqKey').value=g;$('#groqSt').textContent='✓ enregistrée sur cet appareil';save()}
+if((k&&k!==ck)||(b&&b!==cb)){SY={k:k||ck,b:b||cb};try{localStorage.setItem(SYK,JSON.stringify(SY))}catch(e){}$('#syK').value=SY.k;$('#syB').value=SY.b;
+if(SY.k&&SY.b)syncNow(true);else syMsg('Clés restaurées depuis le fichier : clique sur « Synchroniser ».','off')}
+return' Clés restaurées : '+noms+'.'}catch(e){return' Les clés du fichier n’ont pas pu être restaurées.'}}
+$('#exp').onclick=async()=>{const ex=buildExport(),want=$('#expKeys').checked,ks=want?keysForExport():{},nm=[ks.groq&&'clé Groq',ks.jsonbinKey&&'clé JSONBin',ks.jsonbinBin&&'ID du bin'].filter(Boolean),
+wk=nm.length?' Il contient en clair : '+nm.join(', ')+'. Ne le partage avec personne.':want?' Aucune clé enregistrée sur cet appareil : le fichier n’en contient pas.':'';
+if(nm.length)ex.keys=ks;
+const blob=new Blob([JSON.stringify(ex,null,1)],{type:'application/json'}),f=new File([blob],nm.length?'radar-ibode-sync-avec-cles.json':'radar-ibode-sync.json',{type:'application/json'});
+try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Radar IBODE – synchro'+(nm.length?' (avec clés)':'')});flash('Fichier de synchro partagé : enregistre-le dans Fichiers ou envoie-le à l’autre appareil.'+wk);return}}catch(e){if(e&&e.name==='AbortError')return}
+const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);flash('Fichier de synchro exporté : importe-le sur l’autre appareil.'+wk)};
 $('#impb').onclick=()=>$('#imp').click();
-$('#imp').onchange=async e=>{try{const n=applyImport(JSON.parse(await e.target.files[0].text()));flash('Synchro fusionnée : '+n+' pistes lues. Rien n’est écrasé sauf si le fichier est plus récent ; le modèle de mail suit le plus récent.')}catch(err){flash('Fichier non reconnu.')}e.target.value=''};
+$('#imp').onchange=async e=>{try{const p=JSON.parse(await e.target.files[0].text()),n=applyImport(p),kr=restoreKeys(p.keys);flash('Synchro fusionnée : '+n+' pistes lues. Rien n’est écrasé sauf si le fichier est plus récent ; le modèle de mail suit le plus récent.'+kr)}catch(err){flash('Fichier non reconnu.')}e.target.value=''};
 /* Synchro en ligne (JSONBin) : fusion via applyImport, jamais d'écrasement */
 $('#syK').value=SY.k||'';$('#syB').value=SY.b||'';if(!SY.k)$('#syncBox').open=true;
 let syDirty=false,syApply=false,syRedraw=false;
