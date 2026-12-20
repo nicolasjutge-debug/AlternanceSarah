@@ -1,0 +1,25 @@
+name: Scan automatique IBODE
+on:
+  schedule:
+    - cron: '30 3 * * *'    # chaque jour vers 4 h 30-5 h 30 (heure de Paris)
+  workflow_dispatch:         # lancement manuel possible (onglet Actions)
+permissions:
+  contents: write
+concurrency: scan-ibode
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node scripts/scan.mjs
+        env:
+          GROQ_API_KEY: ${{ secrets.IBODE_GROQ_KEY }}
+          LBA_TOKEN: ${{ secrets.IBODE_LBA_TOKEN }}
+      - run: |
+          git config user.name "scan-bot"
+          git config user.email "scan-bot@users.noreply.github.com"
+          for f in offres.json emplois.json index.html; do [ -f "$f" ] && git add "$f"; done
+          git diff --cached --quiet || (git commit -m "Scan automatique IBODE" && git pull --rebase --autostash && git push)
