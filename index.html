@@ -301,9 +301,10 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <footer><div class="w">Les annonces sont des postes d’IBODE ou d’IDE de bloc, pas des offres d’alternance : je n’ai trouvé aucune offre d’apprentissage IBODE publiée autour de Rennes au 07/12/2026. Les autres pistes sont des établissements à contacter. Les données sont enregistrées sur cet appareil et, si la synchro ☁ est activée, recopiées sur tes autres appareils. Garde de temps en temps un fichier de secours : l’import fusionne sans écraser.</div></footer>
 
 <!--OFFRES--><script type="application/json" id="offresEmbed">{"scanned_at": "2026-12-09T11:21:25Z", "by": "Claude (recherche web)", "jobs": [{"id": "cl-ghrmsa-apprenti-ibode", "kind": "offre", "title": "Apprenti(e) infirmier(e) de bloc opératoire DE (H/F) · 18 à 29 ans", "company": "GHR Mulhouse Sud-Alsace", "city": "Mulhouse (hôpital Émile Muller)", "url": "https://www.jobleads.com/fr/job/apprenti-e-infirmier-e-de-bloc-operatoire-diplome-e-d-etat-h-f--mulhouse--efa62d43dd79c5cf0d03e5ee7fb33a1ac", "published": "", "start": "", "source": "JobLeads / Indeed · date de publication non indiquée", "pinned": true}, {"id": "cl-hfb-4399621", "kind": "offre", "title": "Alternant infirmier de bloc opératoire (IBO/IBODE) 24 mois", "company": "Hôpital Franco-Britannique", "city": "Levallois-Perret (92)", "url": "https://www.staffsante.fr/offres-emploi-de-ibode/4399621-hopital-franco-britannique-alternant-infirmier-de-bloc-operatoire-ibo-ibode-24-mois-al-h-f-hauts-de-seine", "published": "2026-07-18", "start": "", "source": "Staffsanté · offre de juillet 2026, peut être expirée", "pinned": true}], "recruiters": [{"id": "cl-cfa-univ-rennes", "kind": "recruteur", "title": "Apprentissage IBODE · rentrée 6 sept. 2027 · candidatures jusqu’au 5 avril 2027 (dossier avec contrat ou démarches)", "company": "CFA de l’Université de Rennes · service formation continue et alternance (Pôle Santé)", "city": "Rennes · 02 23 23 53 15 · sfcm@univ-rennes.fr", "url": "https://formations.univ-rennes.fr/parcours/diplome-detat-dinfirmier-de-bloc-operatoire-ibode", "published": "", "start": "2027-09-06", "source": "Site de l’Université de Rennes", "pinned": true}, {"id": "cl-pfps-rennes", "kind": "recruteur", "title": "École IBODE · inscriptions du 10 déc. 2026 au 5 avril 2027 · apprentissage pour les moins de 30 ans", "company": "PFPS · école IBODE du CHU de Rennes", "city": "Rennes", "url": "https://pfps-churennes.bzh/formation/formation-initiale/ibode/", "published": "", "start": "2027-09-01", "source": "Site de la PFPS du CHU de Rennes", "pinned": true}, {"id": "cl-chba-vannes", "kind": "recruteur", "title": "A déjà recruté un apprenti IBODE (CDD 2 ans, offre close en 2024) : à recontacter pour 2027", "company": "Centre hospitalier Bretagne Atlantique (CHBA)", "city": "Vannes", "url": "https://choisirleservicepublic.gouv.fr/offre-emploi/devenir-ibode-par-apprentissage-hf-reference-2024-1463746/", "published": "", "start": "", "source": "Choisir le service public", "pinned": true}, {"id": "cl-tours-eibode", "kind": "recruteur", "title": "IBODE accessible en apprentissage · 2 ans", "company": "École d’infirmiers de bloc opératoire du CHRU de Tours", "city": "Tours", "url": "https://www.chu-tours.fr/ecoles-du-chru-de-tours/infirmier-bloc-operatoire/", "published": "", "start": "", "source": "Site du CHRU de Tours", "pinned": true}, {"id": "cl-caen-ibode", "kind": "recruteur", "title": "Formation IBODE, apprentissage possible · inscriptions du 25 janv. au 5 avril 2027", "company": "CHU Caen Normandie · campus paramédical, filière IBODE", "city": "Caen", "url": "https://www.chu-caen.fr/institut/filiere-ibode/", "published": "", "start": "", "source": "Site du CHU de Caen", "pinned": true}, {"id": "cl-montpellier-cfa", "kind": "recruteur", "title": "IBODE en alternance · prochaine rentrée septembre 2027 · moins de 30 ans", "company": "CFA Sanitaire & Social · IFMS du CH de Montpellier", "city": "Montpellier", "url": "https://www.cfa-sanitaire-social.com/formations/infirmiere-de-bloc-operatoire/", "published": "", "start": "2027-09-01", "source": "Site du CFA Sanitaire & Social", "pinned": true}]}</script><!--/OFFRES-->
+<!--EMPLOIS--><script type="application/json" id="emploisEmbed">{"jobs":[]}</script><!--/EMPLOIS-->
 <script>
 const KEY='radar-ibode-v1';
-const ST=[['rep','À repérer'],['con','À contacter'],['env','Candidature envoyée'],['rel','Relance à faire'],['ent','Entretien'],['ok','Contrat signé'],['ko','Sans suite']];
+const ST=[['rep','À repérer'],['con','À contacter'],['env','Candidature envoyée'],['site','Envoyée sur le site (sans relance)'],['rel','Relance à faire'],['ent','Entretien'],['ok','Contrat signé'],['ko','Sans suite']];
 const TY={ecole:'École / CFA',public:'Employeur public',prive:'Employeur privé',hors:'Hors secteur',annonce:'Annonce en ligne',hublo:'Annonce Hublo',emploi:'Emploi (3ᵉ année)'};
 const SEED=[
 {id:'e1',t:'ecole',n:'École d’IBODE · PFPS du CHU de Rennes',v:'Rennes',u:'https://pfps-churennes.bzh/formation/formation-initiale/ibode/',note:'Apprentissage ouvert (CFA Université de Rennes, moins de 30 ans). Rentrée 09/2027, 40 places. Concours : inscriptions 10/12/2026 → 05/04/2027, oraux 12-13/05/2027. Contact : pfps@chu-rennes.fr, 02 99 28 93 07. CFA : Béatrice Rocher, 02 23 23 53 15.'},
@@ -394,12 +395,15 @@ const card=i=>`<article class="card" data-id="${esc(i.id)}" data-st="${esc(i.st)
 <p class="meta">${esc(i.v)}</p><div class="links">${links(i)}${cl(i.c,i)}</div>
 <div class="two"><label>Statut<select data-f="st">${ST.map(([k,l])=>`<option value="${k}"${i.st===k?' selected':''}>${l}</option>`).join('')}</select></label>
 <label>Dernière action<input type="date" data-f="d" value="${esc(i.d)}"></label></div>
+<label>Relancer le (rappel pop-up)<input type="date" data-f="rd" value="${esc(i.rd||'')}"></label>
 <label>Contact<input data-f="c" value="${esc(i.c)}" placeholder="Nom, e-mail, téléphone"></label>
 <label>Notes<textarea data-f="note" rows="3">${esc(i.note)}</textarea></label>
 ${cardAct(i)}<button class="del" type="button" data-del>Supprimer cette piste</button></article>`;
 function cardAct(i){const r=nextR(i),em=emails(i).length,open=!isSent(i)&&!['ent','ok','ko'].includes(i.st),b=[];let h='';
-if(isSent(i))h='<p class="meta">Envoyée le '+frD(sdOf(i)||today())+(i.rl?' · '+i.rl+' relance'+(i.rl>1?'s':'')+' envoyée'+(i.rl>1?'s':''):'')+(r?' · prochaine : R'+r.k+' le <b>'+frD(r.at)+'</b>':(i.rl>=3?' · relances terminées':''))+'</p>';
+if(isSent(i))h='<p class="meta">Envoyée le '+frD(sdOf(i)||today())+(i.rl?' · '+i.rl+' relance'+(i.rl>1?'s':'')+' envoyée'+(i.rl>1?'s':''):'')+(r?(r.man?' · relance demandée le <b>'+frD(r.at)+'</b>':' · prochaine : R'+r.k+' le <b>'+frD(r.at)+'</b>'):(i.st==='site'?' · déposée sur le site, sans relance':(i.rl>=3?' · relances terminées':'')))+'</p>';
+if(!isSent(i)&&r&&r.man)h='<p class="meta">Relance demandée le <b>'+frD(r.at)+'</b></p>';
 if(open)b.push('<button type="button" data-sent>✓ Candidature envoyée</button>');
+if(open)b.push('<button type="button" data-site>✓ Déposée sur le site</button>');
 if(r)b.push('<button type="button" data-rsent>✓ Relance '+r.k+' envoyée</button>');
 if((em||isJob(i))&&(r||open))b.push('<button type="button" data-mail>✉️ Écrire</button>');
 return h+(b.length?'<div class="cact">'+b.join('')+'</div>':'')}
@@ -417,12 +421,13 @@ $('#undo').disabled=!S.hist.length;drawS()}
 $('#pipe').onclick=e=>{const b=e.target.closest('button');if(b){fs=b.dataset.s;draw()}};
 $('#q').oninput=draw;$('#ft').onchange=draw;
 $('#grid').onchange=e=>{const f=e.target.dataset.f,id=e.target.closest('.card')?.dataset.id;if(!f||!id)return;
-mut(()=>{const it=S.items.find(x=>x.id===id),was=SENT.includes(it.st);it[f]=e.target.value;it.m=Date.now();if(f==='st'){it.d=today();if(e.target.value==='env'&&!was){it.sd=today();it.rl=0}else if(e.target.value==='rel'&&!it.sd){it.sd=it.d;it.rl=0}}})};
+mut(()=>{const it=S.items.find(x=>x.id===id),was=SENT.includes(it.st);it[f]=e.target.value;it.m=Date.now();if(f==='st'){it.d=today();if((e.target.value==='env'||e.target.value==='site')&&!was){it.sd=today();it.rl=0}else if(e.target.value==='rel'&&!it.sd){it.sd=it.d;it.rl=0}}})};
 const delClick=e=>{if(!e.target.matches('[data-del]'))return;const id=e.target.closest('.card').dataset.id,it=S.items.find(x=>x.id===id);
 if(confirm('Supprimer « '+it.n+' » ? Le bouton Annuler permet de la récupérer.'))mut(()=>{S.del[id]=Date.now();S.items=S.items.filter(x=>x.id!==id)})};
 const gridClick=e=>{const t=e.target,c=t.closest('.card'),it=c&&S.items.find(x=>x.id===c.dataset.id);if(!it)return;
+if(t.matches('[data-site]'))return mut(()=>{it.st='site';it.sd=it.d=today();it.rl=0;it.rd='';it.m=Date.now()});
 if(t.matches('[data-sent]'))return mut(()=>{it.st='env';it.sd=it.d=today();it.rl=0;it.m=Date.now()});
-if(t.matches('[data-rsent]'))return mut(()=>{it.rl=(it.rl||0)+1;it.d=today();it.m=Date.now()});
+if(t.matches('[data-rsent]'))return mut(()=>{it.rl=(it.rl||0)+1;it.rd='';it.d=today();it.m=Date.now()});
 if(t.matches('[data-mail]')){const r=nextR(it),k=r?r.k:0,job=isJob(it),x=mailFor(job,k,job&&posteOf(it));return openMail(job?[]:emails(it),x.subj,x.body,{type:k?'r':'c',k,L:[it]},x.cv,job?emails(it).join(', '):null)}
 delClick(e)};
 $('#grid').onclick=$('#cgrid').onclick=gridClick;$('#cgrid').onchange=$('#grid').onchange;
@@ -733,6 +738,7 @@ if(ok>0||list.length){sc().emp={at:Date.now(),list};save()}
 drawEmp();
 $('#empInfo').textContent=(ok?ok+'/'+QE.length+' recherches abouties · ':'')+nw+' nouvelle(s) offre(s) retenue(s)'+(rej?', '+rej+' écartée(s) (hors Rennes ou hors sujet)':'')+(errs.length?' ⚠ '+[...new Set(errs)].join(' · '):'')+'.'}
 finally{SCANBUSY=false;GQT='#scanInfo';GQN=QG.length;bt.forEach(b=>{b.disabled=false})}}
+async function empLoad(){try{let f=null,g=null;try{f=await scanFile('emplois.json')}catch(e){}try{g=JSON.parse(document.getElementById('emploisEmbed').textContent)}catch(e){}const jobs=[].concat((f&&f.jobs)||[],(g&&g.jobs)||[]);if(!jobs.length)return;const at=Date.parse((f&&f.scanned_at)||(g&&g.scanned_at))||Date.now(),t0=today(),e=sc().emp||(sc().emp={at:0,list:[]}),hid=sc().hide||[];e.list=(e.list||[]).filter(x=>(x.found||t0)>=addD(t0,-45));const have=new Set(e.list.flatMap(x=>[x.id,normK(x.title+' '+x.company)]));let n=0;jobs.forEach(x=>{const k=x&&normK(x.title+' '+x.company);if(!x||!x.id||have.has(x.id)||have.has(k)||hid.includes(x.id))return;e.list.push(x);have.add(x.id);have.add(k);n++});if(n){e.at=at;save()}drawEmp()}catch(e){}}
 $('#empGo').onclick=scanEmp;
 $('#empSeen').onclick=()=>{((sc().emp&&sc().emp.list)||[]).forEach(x=>{if(!sc().seen.includes(x.id))sc().seen.push(x.id)});save();drawEmp()};
 $('#empLinks').innerHTML='Recherches prêtes, sans clé : '+[['Indeed','https://fr.indeed.com/jobs?q=aide-soignant+%C3%A9tudiant+infirmier&l=Rennes+%2835%29'],['France Travail','https://candidat.francetravail.fr/offres/recherche?motsCles=aide-soignant&lieux=35238'],['Hellowork','https://www.hellowork.com/fr-fr/emploi/recherche.html?k=aide-soignant&l=Rennes']].map(([t,u])=>`<a target="_blank" rel="noopener" href="${u}">${t}</a>`).join(' · ');
@@ -765,10 +771,10 @@ $('#mCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#mBody'
 const OFF=[10,25,40];
 const addD=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
 const frD=s=>s.split('-').reverse().join('/');
-const SENT=['env','rel'],isSent=i=>SENT.includes(i.st);
+const SENT=['env','rel','site'],isSent=i=>SENT.includes(i.st);
 const sdOf=i=>i.sd||(isSent(i)?i.d:'')||'';
 const emails=i=>[...new Set((String(i.c||'').match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g)||[]).map(m=>m.toLowerCase()))];
-const nextR=i=>{if(!isSent(i))return null;const s=sdOf(i),k=i.rl||0;return(!s||k>=3)?null:{k:k+1,off:OFF[k],at:addD(s,OFF[k])}};
+const nextR=i=>{if(i.rd&&!['ok','ko'].includes(i.st))return{k:(i.rl||0)+1,off:0,at:i.rd,man:1};if(!isSent(i)||i.st==='site')return null;const s=sdOf(i),k=i.rl||0;return(!s||k>=3)?null:{k:k+1,off:OFF[k],at:addD(s,OFF[k])}};
 const MR={subj:'Relance – candidature spontanée, contrat d’apprentissage IBODE (rentrée septembre 2027)',body:k=>`Madame, Monsieur,\n\n${k===1?'Je me permets de revenir vers vous au sujet de ma candidature spontanée pour un contrat d\'apprentissage IBODE (rentrée septembre 2027).':k===2?'Sans retour de votre part à ce jour, je me permets de vous relancer au sujet de ma candidature spontanée pour un contrat d\'apprentissage IBODE (rentrée septembre 2027).':'Je me permets une dernière relance au sujet de ma candidature spontanée pour un contrat d\'apprentissage IBODE (rentrée septembre 2027).'}\n\n${k<3?'Je reste très motivée par ce projet et disponible pour échanger avec votre direction des soins ou votre responsable des blocs opératoires, à la date qui vous conviendra.':'Si ce projet n\'est pas envisageable pour votre établissement, je vous remercie de me le faire savoir ; je serais aussi reconnaissante de toute piste vers un service ou un contact à qui m\'adresser.'}\n\nJe vous remercie par avance pour votre retour.\n\nBien cordialement,\nSarah JUTGÉ\nÉtudiante infirmière – IFSI de Rennes`};
 const RT=k=>{const o=(S.mail.rt||{})[k]||{};return{subj:o.s||(k===1&&S.mail.rsubj)||(k>1?MR.subj.replace('Relance','Relance '+k):MR.subj),body:o.b||(k===1&&S.mail.rbody)||MR.body(k)}};
 let POPD=0;
@@ -785,15 +791,15 @@ $('#stats').innerHTML=stat(cand.length,'Candidatures','#10282b')+stat(I.filter(i
 const mx=Math.max(1,...ST.map(([k])=>I.filter(i=>i.st===k).length));
 $('#dist').innerHTML=ST.map(([k,l])=>{const n=I.filter(i=>i.st===k).length;return `<div class="dr"><span>${l}</span><i style="width:${Math.round(n/mx*100)}%"></i><em>${n}</em></div>`}).join('');
 $('#dueH').textContent='🔔 Relances à faire ('+due.length+')';$('#bell').textContent='🔔 '+due.length;
-const GR=new Map();[...due,...soon].forEach(x=>{if(!emails(x.i).length)return;const key=x.r.k+'|'+x.r.at+(isJob(x.i)?'|'+x.i.id:'');if(!GR.has(key))GR.set(key,{k:x.r.k,off:x.r.off,at:x.r.at,L:[]});GR.get(key).L.push(x.i)});
+const GR=new Map();[...due,...soon].forEach(x=>{if(!emails(x.i).length)return;const key=x.r.k+'|'+x.r.at+(isJob(x.i)?'|'+x.i.id:'');if(!GR.has(key))GR.set(key,{k:x.r.k,off:x.r.off,at:x.r.at,man:x.r.man,L:[]});GR.get(key).L.push(x.i)});
 const rows=[];const first=I.filter(i=>i.st==='con'&&emails(i).length&&!isJob(i));I.filter(i=>i.st==='con'&&emails(i).length&&isJob(i)).forEach(i=>rows.push({type:'c',title:'Candidature emploi',sub:'à contacter',L:[i]}));
 chunk(first).forEach((c,j,a)=>rows.push({type:'c',title:'Candidature initiale',sub:'à contacter'+(a.length>1?' · lot '+(j+1)+'/'+a.length:''),L:c}));
-[...GR.values()].sort((a,b)=>a.at.localeCompare(b.at)||a.k-b.k).forEach(g=>chunk(g.L).forEach((c,j,a)=>rows.push({type:'r',k:g.k,at:g.at,title:'Relance '+g.k+' (J+'+g.off+')'+(isJob(g.L[0])?' · emploi':''),sub:'prévue le '+frD(g.at)+(g.at<=t?' · à envoyer':'')+(a.length>1?' · lot '+(j+1)+'/'+a.length:''),L:c})));
+[...GR.values()].sort((a,b)=>a.at.localeCompare(b.at)||a.k-b.k).forEach(g=>chunk(g.L).forEach((c,j,a)=>rows.push({type:'r',k:g.k,at:g.at,title:(g.man?'Relance demandée':'Relance '+g.k+' (J+'+g.off+')')+(isJob(g.L[0])?' · emploi':''),sub:'prévue le '+frD(g.at)+(g.at<=t?' · à envoyer':'')+(a.length>1?' · lot '+(j+1)+'/'+a.length:''),L:c})));
 BROWS=rows;
 const rowH=(r,n)=>`<div class="ln g"><div><b>${r.title}</b> · ${r.sub}<div><span class="tag">${r.L.length} dest.</span></div><div class="meta">${esc(r.L.map(i=>i.n).join(', '))}</div></div><div class="act"><button type="button" data-prep="${n}">✉️ Préparer</button></div></div>`;
 $('#bcc').innerHTML=rows.map(rowH).join('')||'<p class="empty">Aucun envoi groupé à prévoir.</p>';
-$('#due').innerHTML=due.filter(x=>!emails(x.i).length).map(x=>`<div class="ln"><b>${esc(x.i.n)}</b> · Relance ${x.r.k} (J+${x.r.off}) · prévue le ${frD(x.r.at)} · <i>pas d’adresse e-mail</i></div>`).join('')+rows.map((r,n)=>r.type==='r'&&r.at<=t?rowH(r,n):'').join('')||'<p class="empty">Rien à relancer aujourd’hui 🎉</p>';
-$('#soon').innerHTML=soon.map(x=>`<div class="ln">${frD(x.r.at)} · <b>${esc(x.i.n)}</b> — R${x.r.k} (J+${x.r.off})</div>`).join('')||'<p class="empty">Rien dans les 30 prochains jours.</p>';
+$('#due').innerHTML=due.filter(x=>!emails(x.i).length).map(x=>`<div class="ln"><b>${esc(x.i.n)}</b> · ${x.r.man?'Relance demandée':'Relance '+x.r.k+' (J+'+x.r.off+')'} · prévue le ${frD(x.r.at)} · <i>pas d’adresse e-mail</i></div>`).join('')+rows.map((r,n)=>r.type==='r'&&r.at<=t?rowH(r,n):'').join('')||'<p class="empty">Rien à relancer aujourd’hui 🎉</p>';
+$('#soon').innerHTML=soon.map(x=>`<div class="ln">${frD(x.r.at)} · <b>${esc(x.i.n)}</b> — ${x.r.man?'relance demandée':'R'+x.r.k+' (J+'+x.r.off+')'}</div>`).join('')||'<p class="empty">Rien dans les 30 prochains jours.</p>';
 const q2=($('#q2').value||'').toLowerCase(),CL=cand.filter(i=>!q2||[i.n,i.v,i.c,i.note].join(' ').toLowerCase().includes(q2)).sort((a,b)=>((nextR(a)||{at:'9'}).at).localeCompare((nextR(b)||{at:'9'}).at)||a.n.localeCompare(b.n,'fr'));
 $('#cgrid').innerHTML=CL.map(card).join('')||'<p class="empty">Aucune candidature pour l’instant. Passe une piste en « Candidature envoyée » pour la suivre ici.</p>';
 $('#rdBody').innerHTML=$('#due').innerHTML;$('#rdT').textContent=$('#dueH').textContent;
@@ -861,7 +867,7 @@ $('#mdCvDl').onclick=async()=>{await dlFile(cvFile());$('#mdMsg').textContent='C
 const closeD=()=>{const d=$('#mailDlg');d.close?d.close():d.removeAttribute('open')};
 $('#mdClose').onclick=closeD;
 function markSent(r){if(!r||!confirm('Marquer ces '+r.L.length+' envoi(s) comme envoyé(s) ?'))return;
-mut(()=>r.L.forEach(i=>{const it=S.items.find(x=>x.id===i.id);if(!it)return;it.m=Date.now();it.d=today();if(r.type==='c'){it.st='env';it.sd=today();it.rl=0}else it.rl=(it.rl||0)+1}))}
+mut(()=>r.L.forEach(i=>{const it=S.items.find(x=>x.id===i.id);if(!it)return;it.m=Date.now();it.d=today();if(r.type==='c'){it.st='env';it.sd=today();it.rl=0}else{it.rl=(it.rl||0)+1;it.rd=''}}))}
 $('#mdSent').onclick=()=>{const r=MROW,to=toV();closeD();if(r&&r.job)return saveJob(r.job,to);const it=r&&r.L.length===1&&r.L[0];if(it&&isJob(it)&&!emails(it).length&&to.includes('@'))it.c=[it.c,to].filter(Boolean).join(' ');markSent(r)};
 $('#bcc').onclick=$('#due').onclick=e=>{if(e.target.dataset.prep!=null&&$('#relDlg').open)$('#relDlg').close();const p=e.target.dataset.prep,o=e.target.dataset.ok;
 if(p!=null){const r=BROWS[p],m=[...new Set(r.L.flatMap(emails))],job=isJob(r.L[0]),x=mailFor(job,r.type==='c'?0:r.k,job&&posteOf(r.L[0]));openMail(job?[]:m,x.subj,x.body,r,x.cv,job?m.join(', '):null)}
@@ -936,7 +942,7 @@ if(dif.some(x=>x[1])&&!confirm('Remplacer sur cet appareil : '+dif.map(x=>x[2]).
 if(okG&&okG!==cg){sc().gkey=okG;sc().gkeyAt=Date.now();$('#groqKey').value=okG;$('#groqSt').textContent='✓ enregistrée sur cet appareil';save();gkReport()}
 if((okK&&okK!==ck)||(okB&&okB!==cb)){SY={k:okK||ck,b:okB||cb};try{localStorage.setItem(SYK,JSON.stringify(SY))}catch(e){}$('#syK').value=SY.k;$('#syB').value=SY.b;if(SY.k&&SY.b)syncNow(true);else syMsg('Clés importées : clique sur « Synchroniser ».','off')}
 $('#cfgPaste').value='';flash('Config importée : '+dif.map(x=>x[2]).join(', ')+'.')}}
-gkRecover().then(()=>SY.k&&SY.b?Promise.race([syncNow(true),new Promise(r=>setTimeout(r,8000))]):Promise.resolve()).then(()=>scan(false));
+gkRecover().then(()=>SY.k&&SY.b?Promise.race([syncNow(true),new Promise(r=>setTimeout(r,8000))]):Promise.resolve()).then(()=>scan(false)).then(()=>empLoad());
 </script>
 </body>
 </html>
