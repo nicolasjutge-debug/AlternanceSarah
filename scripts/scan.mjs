@@ -1,5 +1,5 @@
 // Scan quotidien des offres d'apprentissage IBODE, exécuté par GitHub Actions.
-// Écrit offres.json (lu par l'appli à l'ouverture). Aucune clé n'est stockée dans la page.
+// Écrit offres.json et emplois.json (onglet « Emploi 3e année »), lus par l'appli à l'ouverture. Aucune clé n'est stockée dans la page.
 // Clés propres à ce radar, jamais partagées avec un autre projet. Dans le dépôt GitHub (Settings > Secrets > Actions) :
 //   IBODE_GROQ_KEY   (transmise ici sous le nom GROQ_API_KEY) : nouvelle clé Groq dédiée, pour la recherche web
 //   IBODE_LBA_TOKEN  (transmise ici sous le nom LBA_TOKEN)    : jeton gratuit de l'API La bonne alternance, facultatif
@@ -142,3 +142,48 @@ try {
 } catch (e) { console.log(' ! index.html non mis à jour :', e.message); }
 console.log(`offres: ${sortie.jobs.length} · recruteurs: ${sortie.recruiters.length} · erreurs: ${errors.length}`);
 erreurs.forEach(e => console.log(' !', e));
+
+// --- Emploi 3e année (onglet « Emploi 3ᵉ année » de l'appli) -> emplois.json : mêmes clés, mêmes garde-fous (liens vérifiés)
+const QE=[
+'offres d’emploi aide-soignant ou faisant fonction d’aide-soignant pour étudiant infirmier à Rennes (CHU de Rennes, cliniques, EHPAD)',
+'contrat d’allocation d’études ou offres réservées aux étudiants infirmiers de 3e année à Rennes et en Ille-et-Vilaine (CHU de Rennes, centres hospitaliers)',
+'offres d’emploi infirmier diplômé d’État jeune diplômé juin ou juillet 2027 à Rennes et alentours (CHU de Rennes, Centre Eugène Marquis, Hôpitaux Privés Rennais, cliniques)',
+'offres de CDD, vacations ou missions d’été pour étudiant infirmier ou aide-soignant à Rennes sur Hellowork, Indeed, France Travail, Hublo ou intérim santé'];
+const pertEmp=x=>{const s=[x.title,x.company,x.url,x.city].join(' ');return /infirmi|\bide\b|aide.?soignant|\bffas\b|\bash\b|agent de service|auxiliaire|brancardier|allocation d.[ée]tudes|[ée]tudiant|vacat|soins|sant[ée]/i.test(s)&&/rennes|ille.et.vilaine|\(35\)|\b35\d{3}\b|cesson|saint.gr[ée]goire|chantepie|betton|bruz|vern.sur.seiche|le rheu|pac[ée]|mordelles|thorign[ée]|chartres.de.bretagne|saint.jacques/i.test(s)&&!/m[ée]decin|cadre de sant[ée]|directeur|directrice|pharmacien|kin[ée]sith|psychologue|orthophon/i.test(s)};
+const EF = 'emplois.json', t0 = new Date().toISOString().slice(0, 10);
+const addD = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+let prevE = { jobs: [] };
+try { prevE = JSON.parse(fs.readFileSync(EF, 'utf8')); } catch { /* premier scan */ }
+const errsE = []; const newE = []; let okE = 0;
+if (process.env.GROQ_API_KEY) {
+  const brut = [];
+  for (const q of QE) {
+    try { brut.push(...await groq(q)); okE++; } catch (e) { errsE.push(e.message); if (/HTTP (400|401|403|404)|quota atteint/.test(e.message)) break; }
+  }
+  if (okE < QE.length) errsE.push(`Emploi 3e année : ${okE}/${QE.length} requêtes abouties`);
+  const vus = new Set();
+  for (const x of brut) {
+    const url = okUrl(x && x.url); if (!url || !x.title) continue;
+    const e = { id: 'em-' + h(url), kind: 'emploi', title: String(x.title).slice(0, 160), company: String(x.company || '').slice(0, 120), city: String(x.city || '').slice(0, 80), url,
+      published: /^\d{4}-\d{2}-\d{2}$/.test(x.published || '') ? x.published : '', start: '', source: String(x.source || 'Recherche web').slice(0, 80), found: t0 };
+    const cle = norm(e.title + ' ' + e.company);
+    if (vus.has(e.id) || vus.has(cle) || !pertEmp(e)) continue;
+    if (!(await joignable(url))) continue;
+    vus.add(e.id); vus.add(cle); newE.push(e);
+  }
+}
+const gardes = (prevE.jobs || []).filter(x => x.pinned || (x.found || t0) >= addD(t0, -45));
+const emplois = []; const vuE = new Set();
+for (const x of [...gardes, ...newE]) { const k = norm(x.title + ' ' + x.company); if (vuE.has(x.id) || vuE.has(k)) continue; vuE.add(x.id); vuE.add(k); emplois.push(x); }
+if (process.env.GROQ_API_KEY && okE === 0 && newE.length === 0) console.log(' ! Emploi 3e année : aucune recherche aboutie, emplois.json laissé tel quel');
+else {
+  const sortieE = { scanned_at: new Date().toISOString(), by: 'scan automatique quotidien', jobs: emplois, errors: [...new Set(errsE)] };
+  fs.writeFileSync(EF, JSON.stringify(sortieE, null, 1) + '\n');
+  try { // copie intégrée dans index.html (bloc EMPLOIS), comme pour les offres
+    const page = fs.readFileSync('index.html', 'utf8');
+    const bloc = '<!--EMPLOIS--><script type="application/json" id="emploisEmbed">' + JSON.stringify(sortieE).replace(/</g, '\\u003c') + '</script><!--/EMPLOIS-->';
+    if (/<!--EMPLOIS-->[\s\S]*?<!--\/EMPLOIS-->/.test(page)) fs.writeFileSync('index.html', page.replace(/<!--EMPLOIS-->[\s\S]*?<!--\/EMPLOIS-->/, () => bloc));
+  } catch (e) { console.log(' ! index.html non mis à jour (emplois) :', e.message); }
+}
+console.log(`emplois 3e année: ${emplois.length} (nouveaux : ${newE.length}) · erreurs: ${errsE.length}`);
+errsE.forEach(e => console.log(' !', e));
