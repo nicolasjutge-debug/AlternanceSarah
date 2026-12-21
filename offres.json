@@ -103,6 +103,6 @@
  ],
  "errors": [
   "Groq : quota atteint (429) après 4 essais",
-  "Recherche web : 0/6 requêtes abouties"
+  "Recherche web : 1/6 requêtes abouties"
  ]
 }
