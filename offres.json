@@ -1,6 +1,7 @@
 {
- "scanned_at": "2026-12-09T11:21:25Z",
- "by": "Claude (recherche web)",
+ "scanned_at": "2026-12-22T10:42:04.211Z",
+ "by": "scan automatique quotidien",
+ "zone": "fr",
  "jobs": [
   {
    "id": "cl-ghrmsa-apprenti-ibode",
@@ -25,6 +26,17 @@
    "start": "",
    "source": "Staffsanté · offre de juillet 2026, peut être expirée",
    "pinned": true
+  },
+  {
+   "id": "gq-21435a1634",
+   "kind": "offre",
+   "title": "Diplôme d'Etat d'infirmier de bloc opératoire (Apprentissage)",
+   "company": "UFA INTERFED SANTE SOCIALE - CFA METIERS DE L'HOSPITALISATION",
+   "city": "Nice",
+   "url": "https://www.cariforef.fr/Formation/Session/632327",
+   "published": "",
+   "start": "",
+   "source": "cariforef.fr"
   }
  ],
  "recruiters": [
@@ -103,6 +115,6 @@
  ],
  "errors": [
   "Groq : quota atteint (429) après 4 essais",
-  "Recherche web : 1/6 requêtes abouties"
+  "Recherche web : 5/6 requêtes abouties"
  ]
 }
