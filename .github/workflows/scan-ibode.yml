@@ -1,7 +1,7 @@
 name: Scan automatique IBODE
 on:
   schedule:
-    - cron: '30 3 * * *'    # chaque jour vers 4 h 30-5 h 30 (heure de Paris)
+    - cron: '47 21 * * *'    # la veille au soir : prêt le matin même si GitHub a des heures de retard
   workflow_dispatch:         # lancement manuel possible (onglet Actions)
 permissions:
   contents: write
@@ -9,7 +9,7 @@ concurrency: scan-ibode
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
