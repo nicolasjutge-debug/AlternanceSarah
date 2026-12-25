@@ -123,6 +123,7 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 </section>
 
 <h2>Offres en direct (La bonne alternance)</h2>
+<label class="meta"><input type="checkbox" class="allm"> Afficher aussi les offres sans e-mail</label>
 <div class="lba" id="lbaMain"></div>
 <details class="ad" id="liveBox"><summary>Aperçu en direct sans clé (La bonne alternance)</summary>
 <div class="bar" style="margin:8px 0"><label>Rayon autour de Rennes <select id="liveR"><option>30</option><option selected>60</option><option>100</option><option>200</option></select> km</label> <a target="_blank" rel="noopener" id="liveOpen" href="#">Ouvrir dans un nouvel onglet</a></div>
@@ -261,6 +262,8 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <h2 id="eh">Emploi pendant les études · étudiante infirmière 3ᵉ année · Rennes</h2>
 <p class="src">Recherche web (Groq) d’emplois compatibles avec un emploi du temps de 3ᵉ année : aide-soignante ou faisant fonction (FFAS), ASH, vacations et CDD d’été, contrat d’allocation d’études, pré-embauche infirmière diplômée 2027. Elle utilise la clé Groq de l’onglet Radar (Scan quotidien). Les liens sont donnés par l’IA : vérifie chaque annonce avant de postuler.</p>
 <div class="bar"><button id="empGo" type="button">Chercher des emplois</button><button id="empSeen" type="button">Tout marquer comme vu</button></div>
+<div class="bar"><label><input type="checkbox" class="allm"> Afficher aussi les offres sans e-mail</label></div>
+<div class="bar"><button id="mailFill" type="button">🔎 Compléter les e-mails du suivi</button><button id="csvZ" type="button">📇 Export contacts (Zimbra)</button></div>
 <div class="bar"><button id="empSpont" type="button">✉️ Candidature spontanée</button><button id="empCv" type="button">📎 Mon CV général</button></div>
 <details class="ad"><summary>Mail de candidature emploi (CV général)</summary>
 <p class="src">[poste] est remplacé par le titre de l’annonce.</p>
@@ -433,6 +436,7 @@ delClick(e)};
 $('#grid').onclick=$('#cgrid').onclick=gridClick;$('#cgrid').onchange=$('#grid').onchange;
 $('#addBtn').onclick=()=>{const n=$('#an').value.trim();if(!n)return flash('Indique au moins un nom.');
 if(S.items.some(x=>x.n.toLowerCase()===n.toLowerCase()))return flash('« '+n+' » est déjà dans le suivi.');
+if(!okMail($('#ac').value))return flash('Adresse e-mail obligatoire (champ contact).');
 mut(()=>S.items.push({id:'u'+Date.now(),t:$('#at').value,n,v:$('#av').value.trim(),u:okUrl($('#au').value.trim()),st:'rep',d:'',c:$('#ac').value.trim(),note:$('#ano').value.trim(),m:Date.now()}));
 ['#an','#av','#au','#ac','#ano'].forEach(s=>$(s).value='');flash('Piste ajoutée.')};
 $('#undo').onclick=()=>{const ops=S.hist.pop();if(!ops)return;const now=Date.now();
@@ -623,12 +627,12 @@ $('#lbaMain').innerHTML=L.join('\n')}
 
 const typeOf=x=>{const c=(x.company||'')+' '+(x.title||'');if(/(?<![\p{L}\p{N}])(cfa|école|ecole|institut|ifsi|ifps|ifibo|eibo|ifms|pfps|université|universite|campus)(?![\p{L}\p{N}])/iu.test(c))return'ecole';
 if(x.kind==='recruteur')return/(?<![\p{L}\p{N}])(ch|chu|chru|chs|chba|centre hospitalier|hôpital|hopital|ehpad|ghT)(?![\p{L}\p{N}])/iu.test(c)&&!/privé|prive/i.test(c)?'public':'prive';return'annonce'};
-const scCard=x=>{const nw=!sc().seen.includes(x.id);
+const scCard=x=>{if(!x.email&&!ALLM)return'';const nw=!sc().seen.includes(x.id);
 return `<article class="card sc" data-sid="${esc(x.id)}"><div class="top"><h3>${esc(x.title)}</h3>${nw?'<span class="tag new">Nouveau</span>':''}</div>
 <p class="meta">${esc([x.company,x.city].filter(Boolean).join(' · '))}</p>
 <p class="meta">${x.published?'Publiée le '+esc(x.published)+' · ':''}${x.start?'Début '+esc(x.start)+' · ':''}${esc(x.source)}</p>
 <div class="links">${okUrl(x.url)?`<a href="${esc(x.url)}" target="_blank" rel="noopener">Voir l’annonce</a>`:''}</div>
-<div class="act">${x.kind==='emploi'?'<button type="button" data-apply>✉️ Candidater</button>':''}<button type="button" data-add>Ajouter au suivi</button><button type="button" data-hide>Masquer</button></div></article>`};
+${x.email?`<p class="meta">✉️ ${esc(x.email)} (à vérifier)</p>`:'<p class="meta">⚠ sans adresse e-mail</p>'}<div class="act">${x.kind==='emploi'?'<button type="button" data-apply>✉️ Candidater</button>':''}<button type="button" data-add>Ajouter au suivi</button><button type="button" data-hide>Masquer</button></div></article>`};
 function drawScan(){if(!D)return;
 const vis=a=>(a||[]).filter(x=>!sc().hide.includes(x.id));
 const J=vis(D.jobs),R=vis(D.recruiters),nj=J.filter(x=>!sc().seen.includes(x.id)).length;
@@ -663,18 +667,23 @@ const QG=[
 'offres d’apprentissage ou d’alternance IBODE dans les cliniques et groupes privés (Elsan, Ramsay, Vivalto, Hôpitaux Privés Rennais)',
 'annonces Hublo ou plateformes de recrutement santé proposant un contrat d’apprentissage infirmier de bloc opératoire',
 'CFA et écoles IBODE qui cherchent ou relaient des employeurs pour un contrat d’apprentissage IBODE'];
-const PG=q=>`Date du jour : ${today()}.\nRecherche sur le web : ${q}.\nNe retiens que des annonces actuelles et réelles que tu as trouvées, avec leur lien direct (https). N'invente rien.\nRéponds uniquement par un tableau JSON, sans texte autour, de la forme :\n[{"title":"…","company":"…","city":"…","url":"https://…","published":"AAAA-MM-JJ ou vide","source":"site où tu l'as vue"}]\nSi tu ne trouves rien, réponds [].`;
+const PG=q=>`Date du jour : ${today()}.\nRecherche sur le web : ${q}.\nNe retiens que des annonces actuelles et réelles que tu as trouvées, avec leur lien direct (https). N'invente rien.\nRéponds uniquement par un tableau JSON, sans texte autour, de la forme :\n[{"title":"…","company":"…","city":"…","url":"https://…","published":"AAAA-MM-JJ ou vide","email":"adresse de recrutement réellement publiée, sinon vide","source":"site où tu l'as vue"}]\nSi tu ne trouves rien, réponds [].`;
 const GM_DEF='openai/gpt-oss-20b',GM_ALT='openai/gpt-oss-120b',LIGHT=' Une seule recherche, sans ouvrir de page.';
 const GMODEL=()=>GM_DEF;
 let GQI=0,GQN=QG.length,GQT='#scanInfo';
 const attente=async(sec,txt)=>{const fin=Date.now()+sec*1000;for(;;){const r=Math.ceil((fin-Date.now())/1000);if(r<=0)break;$(GQT).textContent=txt+' nouvel essai dans '+r+' s';await new Promise(z=>setTimeout(z,Math.min(1000,fin-Date.now()+20)))}};
-async function groqQ(q){const key=sc().gkey;let model=GMODEL(),light=false,w=0,n413=0;
-for(let t=0;t<6;t++){const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,temperature:.3,max_completion_tokens:light?1400:2048,reasoning_effort:'low',tool_choice:'required',tools:[{type:'browser_search'}],messages:[{role:'user',content:PG(q)+(light?LIGHT:'')}]})});
+async function groqQ(q,raw){const key=sc().gkey;let model=GMODEL(),light=false,w=0,n413=0;
+for(let t=0;t<6;t++){const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,temperature:.3,max_completion_tokens:light?1400:2048,reasoning_effort:'low',tool_choice:'required',tools:[{type:'browser_search'}],messages:[{role:'user',content:(raw?q:PG(q))+(light?LIGHT:'')}]})});
 if(r.status===413){if(++n413<3){light=true;if(n413===2)model=GM_ALT;await new Promise(z=>setTimeout(z,1200));continue}throw new Error('Groq : requête trop volumineuse (413)')}
 if(r.status===429||r.status>=500){if(++w<=5){let d=+r.headers.get('retry-after')||0;if(!d){try{const mm=String(((await r.json()).error||{}).message||'').match(/try again in (?:(\d+)m)?\s*([\d.]+)s/i);if(mm)d=Math.ceil((+(mm[1]||0))*60+ +mm[2])+1}catch{}}await attente(Math.min(90,d||12*w),'Recherche '+GQI+'/'+GQN+' · Groq demande d’attendre (limite atteinte) · essai '+(w+1)+'/6 :');continue}throw new Error('Groq : quota atteint (429)')}
 if(!r.ok){let det='';try{det=String(((await r.json()).error||{}).message||'').slice(0,170)}catch{}throw new Error('Groq HTTP '+r.status+' · modèle « '+model+' »'+(det?' : '+det:'')+(r.status===401?' (clé refusée)':r.status===404||r.status===400?' (modèle refusé par Groq : l’appli doit être mise à jour)':''))}
 const txt=String(gp(await r.json(),'choices.0.message.content')||'').replace(/```json/gi,'').replace(/```/g,'');const m=txt.match(/\[[\s\S]*\]/);if(!m)return[];try{const a=JSON.parse(m[0]);return Array.isArray(a)?a:[]}catch{return[]}}
 throw new Error('Groq : quota atteint (429)')}
+const okMail=v=>(String(v||'').match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)||[''])[0].toLowerCase();
+let ALLM=false;
+async function findMail(x){if(!sc().gkey)return'';try{const a=await groqQ('Cherche sur le web l’adresse e-mail officielle de recrutement (RH, direction des soins) de : '+(x.company||x.n||x.title)+' '+(x.city||x.v||'')+'. N’invente et ne déduis aucune adresse. Réponds uniquement par [{"email":"…","url":"page où elle figure"}] ou [].',true);return okMail((a.find(y=>okMail(y.email))||{}).email)}catch(e){return''}}
+async function fillMails(list,info){const L=list.filter(x=>!x.email&&!x.tried).slice(0,8);for(let i=0;i<L.length;i++){$(info).textContent='Recherche des adresses e-mail '+(i+1)+'/'+L.length+'…';L[i].email=await findMail(L[i]);L[i].tried=1}}
+async function needMail(x){let m=okMail(x.email)||okMail(x.c);if(m)return m;flash('Recherche de l’adresse e-mail…');m=await findMail(x);if(!m)m=okMail(prompt('Aucune adresse publiée trouvée. Saisis l’e-mail de recrutement (obligatoire) :'));if(!m)flash('Piste non ajoutée : adresse e-mail obligatoire.');return m}
 const pertinent=x=>{const s=[x.title,x.company,x.url].join(' ');return /ibode|bloc op/i.test(s)&&/apprenti|alternan|cfa|ecole|école|institut|formation/i.test(s)};
 async function scanGroq(){const out=[],errs=[],per=[],rej=[];let ok=0,stop=false,nohttps=0;
 for(let i=0;i<QG.length&&!stop;i++){GQI=i+1;$('#scanInfo').textContent='Recherche web (Groq) '+(i+1)+'/'+QG.length+'…';
@@ -682,7 +691,7 @@ try{const a=await groqQ(QG[i]);out.push(...a);per.push(a.length);ok++}catch(e){p
 if(ok>0&&ok<QG.length)errs.push('Recherche web : '+ok+'/'+QG.length+' requêtes abouties');
 const vus=new Set(),jobs=[];
 for(const x of out){const u=String(x&&x.url||''),url=/^https:\/\//i.test(u)?u:'';if(!url||!x.title){nohttps++;continue}
-const e={id:'gq-'+hsh(url),kind:'offre',title:String(x.title).slice(0,160),company:String(x.company||'').slice(0,120),city:String(x.city||'').slice(0,80),url,published:/^\d{4}-\d{2}-\d{2}$/.test(x.published||'')?x.published:'',start:'',source:String(x.source||'Recherche web').slice(0,80)};
+const e={id:'gq-'+hsh(url),kind:'offre',title:String(x.title).slice(0,160),email:okMail(x.email),company:String(x.company||'').slice(0,120),city:String(x.city||'').slice(0,80),url,published:/^\d{4}-\d{2}-\d{2}$/.test(x.published||'')?x.published:'',start:'',source:String(x.source||'Recherche web').slice(0,80)};
 const k=normK(e.title+' '+e.company);if(vus.has(e.id)||vus.has(k))continue;
 if(!pertinent(e)){rej.push(e.title);continue}
 vus.add(e.id);vus.add(k);jobs.push(e)}
@@ -710,11 +719,16 @@ if(!parts.length){$('#scanInfo').textContent=errs.join(' · ')||'Rien à affiche
 const old=sc().cache,t0=today(),cut=addD(t0,-21),fm=new Map(((old&&old.jobs)||[]).map(x=>[x.id,x.found]));
 if(old&&old.by)parts.push({jobs:(old.jobs||[]).filter(x=>(x.found||t0)>=cut),recruiters:old.recruiters||[]});
 const mg=mergeD(parts);mg.jobs.forEach(x=>{x.found=x.found||fm.get(x.id)||t0});
+await fillMails(mg.jobs,'#scanInfo');
 D={scanned_at:by.length?new Date().toISOString():(base&&base.scanned_at)||new Date().toISOString(),by:by.length?'cette appli ('+by.join(' + ')+')':(base&&base.by)||'',zone:zoneOf(),jobs:mg.jobs,recruiters:mg.recruiters,errors:[...errs,...((base&&base.errors)||[])],diag:[...diag,'Total affiché : '+mg.jobs.length+' offre(s), '+mg.recruiters.length+' recruteur(s).'],embedded:!by.length&&!!(base&&base.embedded)};
 done(by.length>0)}
 const QE=[
 'offres d’emploi aide-soignant ou faisant fonction d’aide-soignant pour étudiant infirmier à Rennes (CHU de Rennes, cliniques, EHPAD)',
 'contrat d’allocation d’études ou offres réservées aux étudiants infirmiers de 3e année à Rennes et en Ille-et-Vilaine (CHU de Rennes, centres hospitaliers)',
+'offres d’emploi pour étudiant infirmier 3e année (aide-soignant, FFAS, ASH, vacations) à Rennes sur Hellowork, France Travail, Indeed ou LinkedIn',
+'offres d’emploi étudiant infirmier ou aide-soignant à Rennes dans les hôpitaux publics sur choisirleservicepublic.gouv.fr et PASS',
+'offres d’emploi étudiant infirmier ou aide-soignant à Rennes dans les cliniques et groupes privés (Elsan, Ramsay, Vivalto, Hôpitaux Privés Rennais)',
+'annonces Hublo ou plateformes de recrutement santé pour étudiant infirmier ou aide-soignant à Rennes',
 'offres d’emploi infirmier diplômé d’État jeune diplômé juin ou juillet 2027 à Rennes et alentours (CHU de Rennes, Centre Eugène Marquis, Hôpitaux Privés Rennais, cliniques)',
 'offres de CDD, vacations ou missions d’été pour étudiant infirmier ou aide-soignant à Rennes sur Hellowork, Indeed, France Travail, Hublo ou intérim santé'];
 const pertEmp=x=>{const s=[x.title,x.company,x.url,x.city].join(' ');return /infirmi|\bide\b|aide.?soignant|\bffas\b|\bash\b|agent de service|auxiliaire|brancardier|allocation d.[ée]tudes|[ée]tudiant|vacat|soins|sant[ée]/i.test(s)&&/rennes|ille.et.vilaine|\(35\)|\b35\d{3}\b|cesson|saint.gr[ée]goire|chantepie|betton|bruz|vern.sur.seiche|le rheu|pac[ée]|mordelles|thorign[ée]|chartres.de.bretagne|saint.jacques/i.test(s)&&!/m[ée]decin|cadre de sant[ée]|directeur|directrice|pharmacien|kin[ée]sith|psychologue|orthophon/i.test(s)};
@@ -731,9 +745,10 @@ try{out.push(...await groqQ(QE[i]));ok++}catch(e){const m=NETERR(e.message)?'app
 const t0=today(),old=((sc().emp&&sc().emp.list)||[]).filter(x=>(x.found||t0)>=addD(t0,-45)),oldIds=new Set(old.map(x=>x.id)),seen=new Set(),list=[];let rej=0,nw=0;
 const add=x=>{const k=normK(x.title+' '+x.company);if(seen.has(x.id)||seen.has(k))return false;seen.add(x.id);seen.add(k);list.push(x);return true};
 for(const x of out){const u=String(x&&x.url||''),url=/^https:\/\//i.test(u)?u:'';if(!url||!x.title)continue;
-const e={id:'em-'+hsh(url),kind:'emploi',title:String(x.title).slice(0,160),company:String(x.company||'').slice(0,120),city:String(x.city||'').slice(0,80),url,published:/^\d{4}-\d{2}-\d{2}$/.test(x.published||'')?x.published:'',start:'',source:String(x.source||'Recherche web').slice(0,70)+' · lien à vérifier',found:t0};
+const e={id:'em-'+hsh(url),kind:'emploi',title:String(x.title).slice(0,160),email:okMail(x.email),company:String(x.company||'').slice(0,120),city:String(x.city||'').slice(0,80),url,published:/^\d{4}-\d{2}-\d{2}$/.test(x.published||'')?x.published:'',start:'',source:String(x.source||'Recherche web').slice(0,70)+' · lien à vérifier',found:t0};
 if(!pertEmp(e)){rej++;continue}if(add(e)&&!oldIds.has(e.id))nw++}
 old.forEach(add);
+await fillMails(list,'#empInfo');
 if(ok>0||list.length){sc().emp={at:Date.now(),list};save()}
 drawEmp();
 $('#empInfo').textContent=(ok?ok+'/'+QE.length+' recherches abouties · ':'')+nw+' nouvelle(s) offre(s) retenue(s)'+(rej?', '+rej+' écartée(s) (hors Rennes ou hors sujet)':'')+(errs.length?' ⚠ '+[...new Set(errs)].join(' · '):'')+'.'}
@@ -747,13 +762,14 @@ $('#scanSave').onclick=()=>{const v=$('#scanUrl').value.trim(),g=$('#groqKey').v
 $('#scanNow').onclick=()=>scan(true);
 $('#gSync').checked=sc().gsync!==0;$('#gSync').onchange=e=>{sc().gsync=e.target.checked?1:0;save()};
 $('#scanSeen').onclick=()=>{if(!D)return;[...(D.jobs||[]),...(D.recruiters||[])].forEach(x=>{if(!sc().seen.includes(x.id))sc().seen.push(x.id)});save();drawScan()};
-document.addEventListener('click',e=>{const c=e.target.closest('[data-sid]');if(!c)return;
+document.addEventListener('click',async e=>{const c=e.target.closest('[data-sid]');if(!c)return;
 const id=c.dataset.sid,x=[...((D&&D.jobs)||[]),...((D&&D.recruiters)||[]),...((sc().emp&&sc().emp.list)||[])].find(y=>y.id===id);if(!x)return;
 if(e.target.matches('[data-apply]'))return applyJob(x);
 if(e.target.matches('[data-hide]')){sc().hide.push(id);save();drawScan();drawEmp()}
+if(e.target.matches('[data-add]')){const m=await needMail(x);if(!m)return;x.email=m}
 if(e.target.matches('[data-add]')){const pid='lba-'+id;
 if(S.items.some(i=>i.id===pid)){flash('Déjà dans le suivi.');return}
-mut(()=>S.items.push({id:pid,t:x.kind==='emploi'?'emploi':typeOf(x),p:x.kind==='emploi'?x.title:'',n:x.title+(x.company?' · '+x.company:''),v:x.city,u:okUrl(x.url),st:'rep',d:'',c:'',m:Date.now(),
+mut(()=>S.items.push({id:pid,t:x.kind==='emploi'?'emploi':typeOf(x),p:x.kind==='emploi'?x.title:'',n:x.title+(x.company?' · '+x.company:''),v:x.city,u:okUrl(x.url),st:'rep',d:'',c:x.email,m:Date.now(),
 note:(x.kind==='recruteur'?'Recruteur repéré par La bonne alternance (candidature spontanée).':x.kind==='emploi'?'Emploi étudiante infirmière (3ᵉ année) trouvé par le scan.':'Offre d’apprentissage trouvée par le scan.')+(x.published?' Publiée le '+x.published+'.':'')}));
 if(!sc().seen.includes(id))sc().seen.push(id);save();drawScan();drawEmp();flash('Ajoutée au suivi.')}});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
@@ -886,17 +902,18 @@ const SUG=[
 {id:'sg-nantes-ecole',t:'ecole',n:'École d’infirmiers de bloc opératoire · CHU de Nantes',v:'Nantes',note:'Hors Bretagne. Vérifier l’apprentissage pour la rentrée 2027.'}];
 const known=x=>S.items.some(i=>i.id===x.id||i.n.toLowerCase()===x.n.toLowerCase());
 function renderSugg(){$('#sugg').innerHTML=SUG.map(x=>`<article class="card"><div class="top"><h3>${esc(x.n)}</h3><span class="tag t-${x.t}">${TY[x.t]}</span></div><p class="meta">${esc(x.v)} · ${esc(x.note)}</p><div class="act"><button type="button" data-sug="${x.id}"${known(x)?' disabled':''}>${known(x)?'Déjà dans le suivi':'Ajouter au suivi'}</button></div></article>`).join('')}
-$('#sugg').onclick=e=>{const id=e.target.dataset?.sug,x=SUG.find(y=>y.id===id);if(!x||known(x))return;
-mut(()=>S.items.push({st:'rep',d:'',c:'',note:'',m:Date.now(),...x}));renderSugg();flash('Ajouté au suivi.')};
+$('#sugg').onclick=async e=>{const id=e.target.dataset?.sug,x=SUG.find(y=>y.id===id);if(!x||known(x))return;
+const em=await needMail(x);if(!em)return;mut(()=>S.items.push({st:'rep',d:'',note:'',m:Date.now(),...x,c:em}));renderSugg();flash('Ajouté au suivi.')};
 const cfaUrl=()=>'https://labonnealternance.apprentissage.beta.gouv.fr/recherche-apprentissage-formation?romes=J1504&radius='+$('#cfaR').value+'&scope=all&lat=48.1173&lon=-1.6778&caller=radar-ibode';
 const cfaSet=()=>{$('#cfaOpen').href=cfaUrl();if($('#discBox').open&&$('#cfaFrame').getAttribute('src')!==cfaUrl())$('#cfaFrame').src=cfaUrl()};
 $('#discBox').ontoggle=cfaSet;$('#cfaR').onchange=cfaSet;cfaSet();
 $('#hubloWeb').href=G('hublo infirmier bloc opératoire apprentissage');
 renderSugg();
-$('#hubAdd').onclick=()=>{const et=$('#hn').value.trim(),po=$('#ht').value.trim();if(!et&&!po)return flash('Indique au moins l’établissement ou le poste.');
+$('#hubAdd').onclick=async()=>{const et=$('#hn').value.trim(),po=$('#ht').value.trim();if(!et&&!po)return flash('Indique au moins l’établissement ou le poste.');
 const n=(po||'Annonce Hublo')+(et?' · '+et:'');if(S.items.some(x=>x.n.toLowerCase()===n.toLowerCase()))return flash('Cette annonce est déjà dans le suivi.');
 const k=$('#hk').value,d=$('#hd').value;
-mut(()=>S.items.push({id:'h'+Date.now(),t:'hublo',n,v:$('#hv').value.trim(),u:okUrl($('#hu').value.trim()),st:'rep',d:'',c:'',m:Date.now(),
+const hm=okMail($('#hno').value)||okMail(prompt('Adresse e-mail de recrutement (obligatoire) :'));if(!hm)return flash('Adresse e-mail obligatoire.');
+mut(()=>S.items.push({id:'h'+Date.now(),t:'hublo',n,v:$('#hv').value.trim(),u:okUrl($('#hu').value.trim()),st:'rep',d:'',c:hm,m:Date.now(),
 note:'Annonce Hublo · '+k+(d?' · '+d:'')+($('#hno').value.trim()?'. '+$('#hno').value.trim():'')}));
 ['#hn','#ht','#hv','#hd','#hu','#hno'].forEach(s=>$(s).value='');flash('Annonce Hublo ajoutée au suivi.')};
 $('#scanZone').value=zoneOf();renderLinks();
@@ -915,6 +932,9 @@ function applyJob(x){const m=mailFor(true,0,x.title);openMail([],m.subj,m.body,{
 function fillE(){const x=jobTpl();$('#eSub').value=x.subj;$('#eBody').value=x.body}
 $('#eSave').onclick=()=>{S.mail.emp={s:$('#eSub').value.trim(),b:$('#eBody').value};S.cfgAt=Date.now();save();draw();$('#empInfo').textContent='Modèle de mail emploi enregistré.'};
 $('#eReset').onclick=()=>{if(!confirm('Rétablir le modèle d’origine ?'))return;delete S.mail.emp;S.cfgAt=Date.now();save();fillE();draw()};
+document.querySelectorAll('.allm').forEach(c=>c.onchange=()=>{ALLM=c.checked;drawScan();drawEmp()});
+$('#mailFill').onclick=async()=>{if(!sc().gkey)return flash('Renseigne d’abord la clé Groq.');const L=S.items.filter(i=>!okMail(i.c));let n=0;for(let k=0;k<L.length;k++){$('#empInfo').textContent='Adresses du suivi '+(k+1)+'/'+L.length+'…';const m=await findMail(L[k]);if(m){mut(()=>{L[k].c=(L[k].c?L[k].c+' · ':'')+m;L[k].m=Date.now()});n++}}$('#empInfo').textContent=n+' adresse(s) ajoutée(s), '+(L.length-n)+' piste(s) encore sans e-mail.'};
+$('#csvZ').onclick=()=>{const q=v=>'"'+String(v||'').replace(/"/g,'""')+'"',rows=S.items.filter(i=>okMail(i.c)).map(i=>[i.n,i.n,okMail(i.c),i.v].map(q).join(','));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff"First Name","Organization","Primary Email","City"\n'+rows.join('\n')],{type:'text/csv'}));a.download='contacts_radar_ibode.csv';a.click()};
 $('#empSpont').onclick=()=>applyJob({});
 $('#empCv').onclick=()=>dlFile(cvFile('emp'));
 fillE();
@@ -943,6 +963,37 @@ if(okG&&okG!==cg){sc().gkey=okG;sc().gkeyAt=Date.now();$('#groqKey').value=okG;$
 if((okK&&okK!==ck)||(okB&&okB!==cb)){SY={k:okK||ck,b:okB||cb};try{localStorage.setItem(SYK,JSON.stringify(SY))}catch(e){}$('#syK').value=SY.k;$('#syB').value=SY.b;if(SY.k&&SY.b)syncNow(true);else syMsg('Clés importées : clique sur « Synchroniser ».','off')}
 $('#cfgPaste').value='';flash('Config importée : '+dif.map(x=>x[2]).join(', ')+'.')}}
 gkRecover().then(()=>SY.k&&SY.b?Promise.race([syncNow(true),new Promise(r=>setTimeout(r,8000))]):Promise.resolve()).then(()=>scan(false)).then(()=>empLoad());
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<section style="max-width:900px;margin:16px auto;padding:0 16px">
+<h2>Outils du suivi</h2>
+<div class="bar"><button id="xlsOut" type="button">📊 Export Excel</button><button id="impBtn" type="button">📥 Importer des contacts (Excel/CSV)</button><input id="impF" type="file" accept=".xlsx,.csv" hidden></div>
+<div class="bar"><button id="veille" type="button">🏢 Veille employeurs (candidature spontanée)</button></div>
+<p class="meta" id="outInfo"></p><div class="grid" id="veilleGrid"></div>
+<details><summary>🗑️ Corbeille</summary><div id="trash"></div></details>
+</section>
+<script>
+(()=>{
+const info=t=>$('#outInfo').textContent=t, trash=()=>S.trash||(S.trash=[]), low=v=>String(v||'').toLowerCase().trim();
+const known=(n,m)=>[...S.items,...trash()].some(i=>low(i.n)===low(n)||(m&&low(i.c).includes(m)));
+const drawT=()=>{const L=trash().filter(t=>!S.items.some(i=>i.id===t.id));$('#trash').innerHTML=L.map(t=>`<p>${esc(t.n)} <button type="button" data-back="${esc(t.id)}">Restaurer</button></p>`).join('')||'<p class="meta">Vide.</p>'};
+document.addEventListener('click',e=>{if(!e.target.matches('[data-del]'))return;const id=e.target.closest('.card').dataset.id,it=S.items.find(i=>i.id===id);if(it){S.trash=trash().filter(t=>t.id!==id);S.trash.push({...it});setTimeout(()=>{save();drawT()},0)}},true);
+$('#trash').onclick=e=>{const id=e.target.dataset.back;if(!id)return;const t=trash().find(i=>i.id===id);mut(()=>{delete S.del[id];S.items.push({...t,m:Date.now()});S.trash=trash().filter(i=>i.id!==id)});drawT()};
+$('#xlsOut').onclick=()=>{if(!window.XLSX)return info('Module Excel non chargé : vérifie la connexion.');const rows=S.items.map(i=>({Nom:i.n,Ville:i.v,'E-mail':okMail(i.c),Contact:i.c,Lien:i.u,Statut:(typeof ST==='object'&&ST[i.st])||i.st,Date:i.d,Note:i.note}));const b=XLSX.utils.book_new();XLSX.utils.book_append_sheet(b,XLSX.utils.json_to_sheet(rows),'Suivi');XLSX.writeFile(b,'suivi_ibode_sarah.xlsx')};
+$('#impBtn').onclick=()=>$('#impF').click();
+$('#impF').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!window.XLSX)return info('Module Excel non chargé : vérifie la connexion.');
+const wb=/\.csv$/i.test(f.name)?XLSX.read(await f.text(),{type:'string'}):XLSX.read(await f.arrayBuffer());
+let n=0,no=0,dup=0;mut(()=>{XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''}).forEach((r,k)=>{const get=re=>String((Object.entries(r).find(([h,v])=>re.test(h)&&v)||[])[1]||'');const m=okMail(get(/mail/i))||okMail(Object.values(r).join(' '));if(!m){no++;return}const name=get(/organi|entreprise|établissement|etablissement|company|société/i)||get(/nom|name/i)||m.split('@')[1];if(known(name,m)){dup++;return}S.items.push({id:'i'+Date.now()+'-'+k,t:'prive',n:name,v:get(/ville|city/i),u:'',st:'rep',d:'',c:m,note:'Contact importé',m:Date.now()});n++})});info(n+' importé(s), '+dup+' doublon(s), '+no+' sans e-mail (écartés).');e.target.value=''};
+let V=[];
+const Q=['CHU, hôpitaux et cliniques disposant d’un bloc opératoire en Bretagne et dans le Grand Ouest qui acceptent les candidatures spontanées d’infirmiers, pour un apprentissage IBODE en 2027','établissements de santé, EHPAD et cliniques de Rennes et alentours qui acceptent les candidatures spontanées d’étudiants infirmiers de 3e année (aide-soignant, FFAS, vacations)'];
+$('#veille').onclick=async e=>{if(!sc().gkey)return info('Renseigne d’abord la clé Groq.');if(SCANBUSY)return info('Un scan est déjà en cours.');SCANBUSY=true;e.target.disabled=true;const out=[];let err='';
+try{for(let i=0;i<Q.length;i++){info('Veille '+(i+1)+'/'+Q.length+'…');try{out.push(...await groqQ('Recherche sur le web : '+Q[i]+'. N’invente rien. Réponds uniquement par un tableau JSON [{"name":"…","city":"…","url":"page de candidature https","email":"adresse de recrutement publiée, sinon vide"}].',true))}catch(x){err=x.message}}
+let no=0;V=[];for(const o of out){const n=String(o&&o.name||''),m=okMail(o&&o.email);if(!n||known(n,m)||V.some(v=>low(v.n)===low(n)))continue;if(!m){no++;continue}V.push({n,v:String(o.city||''),u:okUrl(String(o.url||'')),c:m})}
+$('#veilleGrid').innerHTML=V.map((v,i)=>`<article class="card"><h3>${esc(v.n)}</h3><p class="meta">${esc(v.v)} · ✉️ ${esc(v.c)} (à vérifier)</p><div class="act">${v.u?`<a href="${esc(v.u)}" target="_blank" rel="noopener">Page de candidature</a>`:''}<button type="button" data-v="${i}">Ajouter au suivi</button></div></article>`).join('');
+info(V.length+' employeur(s) avec e-mail, '+no+' sans e-mail écarté(s).'+(err?' ⚠ '+err:''))}finally{SCANBUSY=false;e.target.disabled=false}};
+$('#veilleGrid').onclick=e=>{const v=V[e.target.dataset.v];if(!v)return;mut(()=>S.items.push({id:'v'+Date.now(),t:'prive',st:'rep',d:'',note:'Veille : candidature spontanée',m:Date.now(),...v}));e.target.disabled=true};
+drawT();
+})();
 </script>
 </body>
 </html>
