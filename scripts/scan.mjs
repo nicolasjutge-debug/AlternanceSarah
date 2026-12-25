@@ -146,6 +146,7 @@ async function completer(list, avant) {
   }
 }
 
+async function offres() {
 // --- Assemblage
 const [a, g] = await Promise.all([fromLba(), fromGroq()]);
 const jobs = []; const seen = new Set();
@@ -178,7 +179,9 @@ try {
 console.log(`offres: ${sortie.jobs.length} · recruteurs: ${sortie.recruiters.length} · erreurs: ${errors.length}`);
 erreurs.forEach(e => console.log(' !', e));
 
+}
 // --- Emploi 3e année (onglet « Emploi 3ᵉ année » de l'appli) -> emplois.json : mêmes clés, mêmes garde-fous (liens vérifiés)
+async function emploi() {
 const QE=[
 'offres d’emploi aide-soignant ou faisant fonction d’aide-soignant pour étudiant infirmier à Rennes (CHU de Rennes, cliniques, EHPAD)',
 'contrat d’allocation d’études ou offres réservées aux étudiants infirmiers de 3e année à Rennes et en Ille-et-Vilaine (CHU de Rennes, centres hospitaliers)',
@@ -187,7 +190,10 @@ const QE=[
 'offres d’emploi pour étudiant infirmier 3e année (aide-soignant, FFAS, ASH, vacations) à Rennes sur Hellowork, France Travail, Indeed ou LinkedIn',
 'offres d’emploi étudiant infirmier ou aide-soignant à Rennes dans les hôpitaux publics sur choisirleservicepublic.gouv.fr et PASS',
 'offres d’emploi étudiant infirmier ou aide-soignant à Rennes dans les cliniques et groupes privés (Elsan, Ramsay, Vivalto, Hôpitaux Privés Rennais)',
-'annonces Hublo ou plateformes de recrutement santé pour étudiant infirmier ou aide-soignant à Rennes'];
+'annonces Hublo ou plateformes de recrutement santé pour étudiant infirmier ou aide-soignant à Rennes',
+'offres d’emploi étudiant infirmier ou aide-soignant à Rennes sur Meteojob, Optioncarriere, StudentJob, Jobaviz (jobs étudiants), Staffsanté ou Emploi Soignant',
+'missions d’intérim santé pour étudiant infirmier faisant fonction d’aide-soignant à Rennes (Appel Médical, Adecco Médical, Vitalis Médical)',
+'recrutement d’aide-soignant ou d’étudiant infirmier au CHGR, au Centre Eugène Marquis, au Pôle Saint-Hélier, chez VYV3 Bretagne, à l’ADMR et dans les EHPAD de Rennes et alentours'];
 const pertEmp=x=>{const s=[x.title,x.company,x.url,x.city].join(' ');return /infirmi|\bide\b|aide.?soignant|\bffas\b|\bash\b|agent de service|auxiliaire|brancardier|allocation d.[ée]tudes|[ée]tudiant|vacat|soins|sant[ée]/i.test(s)&&/rennes|ille.et.vilaine|\(35\)|\b35\d{3}\b|cesson|saint.gr[ée]goire|chantepie|betton|bruz|vern.sur.seiche|le rheu|pac[ée]|mordelles|thorign[ée]|chartres.de.bretagne|saint.jacques/i.test(s)&&!/m[ée]decin|cadre de sant[ée]|directeur|directrice|pharmacien|kin[ée]sith|psychologue|orthophon/i.test(s)};
 const EF = 'emplois.json', t0 = new Date().toISOString().slice(0, 10);
 const addD = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
@@ -196,7 +202,7 @@ try { prevE = JSON.parse(fs.readFileSync(EF, 'utf8')); } catch { /* premier scan
 const errsE = []; const newE = []; let okE = 0;
 if (process.env.GROQ_API_KEY) {
   const brut = [];
-  for (const q of QE) {
+  for (const q of QE.map((_, i) => QE[(i + new Date().getUTCDate() * 3) % QE.length])) {
     try { brut.push(...await groq(q)); okE++; } catch (e) { errsE.push(e.message); if (/HTTP (400|401|403|404)|quota atteint/.test(e.message)) break; }
   }
   if (okE < QE.length) errsE.push(`Emploi 3e année : ${okE}/${QE.length} requêtes abouties`);
@@ -227,3 +233,7 @@ else {
 }
 console.log(`emplois 3e année: ${emplois.length} (nouveaux : ${newE.length}) · erreurs: ${errsE.length}`);
 errsE.forEach(e => console.log(' !', e));
+}
+
+// quota Groq limité : l’ordre alterne d’un jour à l’autre
+for (const f of new Date().getUTCDate() % 2 ? [emploi, offres] : [offres, emploi]) await f();
