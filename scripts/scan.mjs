@@ -66,15 +66,15 @@ const PROMPT = q => `Date du jour : ${new Date().toISOString().slice(0, 10)}.
 Recherche sur le web : ${q}.
 Ne retiens que des annonces actuelles et réelles que tu as trouvées, avec leur lien direct (https). N'invente rien.
 Réponds uniquement par un tableau JSON, sans texte autour, de la forme :
-[{"title":"…","company":"…","city":"…","url":"https://…","published":"AAAA-MM-JJ ou vide","source":"site où tu l'as vue"}]
+[{"title":"…","company":"…","city":"…","url":"https://…","published":"AAAA-MM-JJ ou vide","email":"adresse de recrutement réellement publiée, sinon vide","source":"site où tu l'as vue"}]
 Si tu ne trouves rien, réponds [].`;
 
-async function groq(q) {
+async function groq(q, brut) {
   for (let essai = 1; essai <= 4; essai++) {
     const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + process.env.GROQ_API_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: MODEL, temperature: 0.3, max_completion_tokens: 2048, reasoning_effort: 'low', tool_choice: 'required', tools: [{ type: 'browser_search' }], messages: [{ role: 'user', content: PROMPT(q) }] })
+      body: JSON.stringify({ model: MODEL, temperature: 0.3, max_completion_tokens: 2048, reasoning_effort: 'low', tool_choice: 'required', tools: [{ type: 'browser_search' }], messages: [{ role: 'user', content: brut ? q : PROMPT(q) }] })
     });
     if (r.status === 413) { if (essai < 4) { await sleep(1500); continue; } throw new Error('Groq : requête trop volumineuse (413)'); }
     if (r.status === 429 || r.status >= 500) { await sleep(essai * 15000); continue; } // limite : on attend puis on relance
@@ -103,7 +103,7 @@ async function fromGroq() {
   const vus = new Set(); const res = [];
   for (const x of out) {
     const url = okUrl(x && x.url); if (!url || !x.title) continue;
-    const e = { id: 'gq-' + h(url), kind: 'offre', title: String(x.title).slice(0, 160), company: String(x.company || '').slice(0, 120),
+    const e = { id: 'gq-' + h(url), kind: 'offre', title: String(x.title).slice(0, 160), email: okMail(x.email), company: String(x.company || '').slice(0, 120),
       city: String(x.city || '').slice(0, 80), url, published: /^\d{4}-\d{2}-\d{2}$/.test(x.published || '') ? x.published : '',
       start: '', source: String(x.source || 'Recherche web').slice(0, 80) };
     const cle = norm(e.title + ' ' + e.company);
@@ -112,6 +112,38 @@ async function fromGroq() {
     vus.add(e.id); vus.add(cle); res.push(e);
   }
   return res;
+}
+
+// --- Adresses e-mail : une adresse n'est gardée que si elle figure sur la page citée
+const okMail = v => (String(v || '').match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/) || [''])[0].toLowerCase();
+async function surPage(m, u) {
+  if (!m || !okUrl(u)) return false;
+  try {
+    const r = await fetch(u, { signal: AbortSignal.timeout(10000), headers: { 'User-Agent': 'Mozilla/5.0 (radar-ibode)' } });
+    return (await r.text()).toLowerCase().replace(/&#64;|&#x40;|%40/g, '@').includes(m);
+  } catch { return false; }
+}
+let resteMails = Math.max(0, parseInt(process.env.SCAN_MAILS, 10) || 20); // recherches d'adresses par passage
+async function completer(list, avant) {
+  const connus = new Map((avant || []).map(x => [x.id, x]));
+  for (const x of list) {
+    const p = connus.get(x.id);
+    if (p && p.email) x.email = p.email;
+    else if (x.email && !x.pinned && !(await surPage(x.email, x.url))) x.email = '';
+    if (p && p.essai) x.essai = p.essai;
+  }
+  if (!process.env.GROQ_API_KEY) return;
+  const limite = Date.now() - 7 * 864e5; // nouvelle tentative au bout de 7 jours
+  for (const x of list) {
+    if (resteMails <= 0) break;
+    if (x.email || (x.essai && Date.parse(x.essai) > limite)) continue;
+    resteMails--;
+    try {
+      const a = await groq(`Cherche sur le web l’adresse e-mail officielle de recrutement (RH, direction des soins) de : ${x.company || x.title} ${x.city || ''}. N’invente et ne déduis aucune adresse. Réponds uniquement par [{"email":"…","url":"page https où elle figure"}] ou [].`, true);
+      for (const y of a) { const m = okMail(y && y.email); if (await surPage(m, y.url)) { x.email = m; break; } }
+      x.essai = new Date().toISOString().slice(0, 10);
+    } catch (e) { console.log(' ! adresses :', e.message); resteMails = 0; }
+  }
 }
 
 // --- Assemblage
@@ -123,6 +155,9 @@ for (const x of [...pinned(prev.jobs), ...a.jobs, ...g]) {
 }
 const recruiters = []; const rs = new Set();
 for (const x of [...pinned(prev.recruiters), ...a.recruiters]) { if (rs.has(x.id)) continue; rs.add(x.id); recruiters.push(x); }
+
+await completer(jobs, prev.jobs);
+await completer(recruiters, prev.recruiters);
 
 const aucuneSource = !process.env.LBA_TOKEN && !process.env.GROQ_API_KEY;
 if (aucuneSource) errors.push('Aucune clé configurée (secrets IBODE_GROQ_KEY ou IBODE_LBA_TOKEN) : seules les entrées épinglées sont conservées.');
@@ -148,7 +183,11 @@ const QE=[
 'offres d’emploi aide-soignant ou faisant fonction d’aide-soignant pour étudiant infirmier à Rennes (CHU de Rennes, cliniques, EHPAD)',
 'contrat d’allocation d’études ou offres réservées aux étudiants infirmiers de 3e année à Rennes et en Ille-et-Vilaine (CHU de Rennes, centres hospitaliers)',
 'offres d’emploi infirmier diplômé d’État jeune diplômé juin ou juillet 2027 à Rennes et alentours (CHU de Rennes, Centre Eugène Marquis, Hôpitaux Privés Rennais, cliniques)',
-'offres de CDD, vacations ou missions d’été pour étudiant infirmier ou aide-soignant à Rennes sur Hellowork, Indeed, France Travail, Hublo ou intérim santé'];
+'offres de CDD, vacations ou missions d’été pour étudiant infirmier ou aide-soignant à Rennes sur Hellowork, Indeed, France Travail, Hublo ou intérim santé',
+'offres d’emploi pour étudiant infirmier 3e année (aide-soignant, FFAS, ASH, vacations) à Rennes sur Hellowork, France Travail, Indeed ou LinkedIn',
+'offres d’emploi étudiant infirmier ou aide-soignant à Rennes dans les hôpitaux publics sur choisirleservicepublic.gouv.fr et PASS',
+'offres d’emploi étudiant infirmier ou aide-soignant à Rennes dans les cliniques et groupes privés (Elsan, Ramsay, Vivalto, Hôpitaux Privés Rennais)',
+'annonces Hublo ou plateformes de recrutement santé pour étudiant infirmier ou aide-soignant à Rennes'];
 const pertEmp=x=>{const s=[x.title,x.company,x.url,x.city].join(' ');return /infirmi|\bide\b|aide.?soignant|\bffas\b|\bash\b|agent de service|auxiliaire|brancardier|allocation d.[ée]tudes|[ée]tudiant|vacat|soins|sant[ée]/i.test(s)&&/rennes|ille.et.vilaine|\(35\)|\b35\d{3}\b|cesson|saint.gr[ée]goire|chantepie|betton|bruz|vern.sur.seiche|le rheu|pac[ée]|mordelles|thorign[ée]|chartres.de.bretagne|saint.jacques/i.test(s)&&!/m[ée]decin|cadre de sant[ée]|directeur|directrice|pharmacien|kin[ée]sith|psychologue|orthophon/i.test(s)};
 const EF = 'emplois.json', t0 = new Date().toISOString().slice(0, 10);
 const addD = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
@@ -164,7 +203,7 @@ if (process.env.GROQ_API_KEY) {
   const vus = new Set();
   for (const x of brut) {
     const url = okUrl(x && x.url); if (!url || !x.title) continue;
-    const e = { id: 'em-' + h(url), kind: 'emploi', title: String(x.title).slice(0, 160), company: String(x.company || '').slice(0, 120), city: String(x.city || '').slice(0, 80), url,
+    const e = { id: 'em-' + h(url), kind: 'emploi', title: String(x.title).slice(0, 160), email: okMail(x.email), company: String(x.company || '').slice(0, 120), city: String(x.city || '').slice(0, 80), url,
       published: /^\d{4}-\d{2}-\d{2}$/.test(x.published || '') ? x.published : '', start: '', source: String(x.source || 'Recherche web').slice(0, 80), found: t0 };
     const cle = norm(e.title + ' ' + e.company);
     if (vus.has(e.id) || vus.has(cle) || !pertEmp(e)) continue;
@@ -175,6 +214,7 @@ if (process.env.GROQ_API_KEY) {
 const gardes = (prevE.jobs || []).filter(x => x.pinned || (x.found || t0) >= addD(t0, -45));
 const emplois = []; const vuE = new Set();
 for (const x of [...gardes, ...newE]) { const k = norm(x.title + ' ' + x.company); if (vuE.has(x.id) || vuE.has(k)) continue; vuE.add(x.id); vuE.add(k); emplois.push(x); }
+await completer(emplois, prevE.jobs);
 if (process.env.GROQ_API_KEY && okE === 0 && newE.length === 0) console.log(' ! Emploi 3e année : aucune recherche aboutie, emplois.json laissé tel quel');
 else {
   const sortieE = { scanned_at: new Date().toISOString(), by: 'scan automatique quotidien', jobs: emplois, errors: [...new Set(errsE)] };
