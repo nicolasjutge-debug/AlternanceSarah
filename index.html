@@ -123,7 +123,7 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 </section>
 
 <h2>Offres en direct (La bonne alternance)</h2>
-<label class="meta"><input type="checkbox" class="allm"> Afficher aussi les offres sans e-mail</label>
+<label class="meta"><input type="checkbox" class="allm" checked> Afficher aussi les offres sans e-mail</label>
 <div class="lba" id="lbaMain"></div>
 <details class="ad" id="liveBox"><summary>Aperçu en direct sans clé (La bonne alternance)</summary>
 <div class="bar" style="margin:8px 0"><label>Rayon autour de Rennes <select id="liveR"><option>30</option><option selected>60</option><option>100</option><option>200</option></select> km</label> <a target="_blank" rel="noopener" id="liveOpen" href="#">Ouvrir dans un nouvel onglet</a></div>
@@ -262,7 +262,7 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 <h2 id="eh">Emploi pendant les études · étudiante infirmière 3ᵉ année · Rennes</h2>
 <p class="src">Recherche web (Groq) d’emplois compatibles avec un emploi du temps de 3ᵉ année : aide-soignante ou faisant fonction (FFAS), ASH, vacations et CDD d’été, contrat d’allocation d’études, pré-embauche infirmière diplômée 2027. Elle utilise la clé Groq de l’onglet Radar (Scan quotidien). Les liens sont donnés par l’IA : vérifie chaque annonce avant de postuler.</p>
 <div class="bar"><button id="empGo" type="button">Chercher des emplois</button><button id="empSeen" type="button">Tout marquer comme vu</button></div>
-<div class="bar"><label><input type="checkbox" class="allm"> Afficher aussi les offres sans e-mail</label></div>
+<div class="bar"><label><input type="checkbox" class="allm" checked> Afficher aussi les offres sans e-mail</label></div>
 <div class="bar"><button id="mailFill" type="button">🔎 Compléter les e-mails du suivi</button><button id="csvZ" type="button">📇 Export contacts (Zimbra)</button></div>
 <div class="bar"><button id="empSpont" type="button">✉️ Candidature spontanée</button><button id="empCv" type="button">📎 Mon CV général</button></div>
 <details class="ad"><summary>Mail de candidature emploi (CV général)</summary>
@@ -680,10 +680,12 @@ if(!r.ok){let det='';try{det=String(((await r.json()).error||{}).message||'').sl
 const txt=String(gp(await r.json(),'choices.0.message.content')||'').replace(/```json/gi,'').replace(/```/g,'');const m=txt.match(/\[[\s\S]*\]/);if(!m)return[];try{const a=JSON.parse(m[0]);return Array.isArray(a)?a:[]}catch{return[]}}
 throw new Error('Groq : quota atteint (429)')}
 const okMail=v=>(String(v||'').match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)||[''])[0].toLowerCase();
-let ALLM=false;
-async function findMail(x){if(!sc().gkey)return'';try{const a=await groqQ('Cherche sur le web l’adresse e-mail officielle de recrutement (RH, direction des soins) de : '+(x.company||x.n||x.title)+' '+(x.city||x.v||'')+'. N’invente et ne déduis aucune adresse. Réponds uniquement par [{"email":"…","url":"page où elle figure"}] ou [].',true);return okMail((a.find(y=>okMail(y.email))||{}).email)}catch(e){return''}}
-async function fillMails(list,info){const L=list.filter(x=>!x.email&&!x.tried).slice(0,8);for(let i=0;i<L.length;i++){$(info).textContent='Recherche des adresses e-mail '+(i+1)+'/'+L.length+'…';L[i].email=await findMail(L[i]);L[i].tried=1}}
-async function needMail(x){let m=okMail(x.email)||okMail(x.c);if(m)return m;flash('Recherche de l’adresse e-mail…');m=await findMail(x);if(!m)m=okMail(prompt('Aucune adresse publiée trouvée. Saisis l’e-mail de recrutement (obligatoire) :'));if(!m)flash('Piste non ajoutée : adresse e-mail obligatoire.');return m}
+let ALLM=true;
+async function findMail(x){if(!sc().gkey)return'';const a=await groqQ('Cherche sur le web l’adresse e-mail officielle de recrutement (RH, direction des soins) de : '+(x.company||x.n||x.title)+' '+(x.city||x.v||'')+'. N’invente et ne déduis aucune adresse. Réponds uniquement par [{"email":"…","url":"page où elle figure"}] ou [].',true);return okMail((a.find(y=>okMail(y.email))||{}).email)}
+let MAILERR='';
+async function fillMails(list,info){MAILERR='';const L=list.filter(x=>!x.email&&!x.tried).slice(0,8);let n=0;for(let i=0;i<L.length;i++){$(info).textContent='Recherche des adresses e-mail '+(i+1)+'/'+L.length+'…';try{L[i].email=await findMail(L[i]);L[i].tried=1;if(L[i].email)n++}catch(e){MAILERR=e.message;break}}return n}
+async function mailSuivi(info){MAILERR='';if(!sc().gkey)return'Renseigne d’abord la clé Groq.';const L=S.items.filter(i=>!okMail(i.c)).sort((a,b)=>(a.essai||0)-(b.essai||0)).slice(0,8);let n=0;for(let k=0;k<L.length;k++){$(info).textContent='Adresses des pistes suivies '+(k+1)+'/'+L.length+'…';try{const m=await findMail(L[k]);mut(()=>{L[k].essai=Date.now();if(m){L[k].c=(L[k].c?L[k].c+' · ':'')+m;L[k].m=Date.now();n++}})}catch(e){MAILERR=e.message;break}}const r=S.items.filter(i=>!okMail(i.c)).length;return'Pistes suivies : '+n+' adresse(s) ajoutée(s), '+r+' encore sans e-mail'+(MAILERR?' ⚠ recherche interrompue : '+MAILERR:'')+'.'}
+async function needMail(x){let m=okMail(x.email)||okMail(x.c);if(m)return m;flash('Recherche de l’adresse e-mail…');m=await findMail(x).catch(()=>'');if(!m)m=okMail(prompt('Aucune adresse publiée trouvée. Saisis l’e-mail de recrutement (obligatoire) :'));if(!m)flash('Piste non ajoutée : adresse e-mail obligatoire.');return m}
 const pertinent=x=>{const s=[x.title,x.company,x.url].join(' ');return /ibode|bloc op/i.test(s)&&/apprenti|alternan|cfa|ecole|école|institut|formation/i.test(s)};
 async function scanGroq(){const out=[],errs=[],per=[],rej=[];let ok=0,stop=false,nohttps=0;
 for(let i=0;i<QG.length&&!stop;i++){GQI=i+1;$('#scanInfo').textContent='Recherche web (Groq) '+(i+1)+'/'+QG.length+'…';
@@ -721,7 +723,8 @@ if(old&&old.by)parts.push({jobs:(old.jobs||[]).filter(x=>(x.found||t0)>=cut),rec
 const mg=mergeD(parts);mg.jobs.forEach(x=>{x.found=x.found||fm.get(x.id)||t0});
 await fillMails(mg.jobs,'#scanInfo');
 D={scanned_at:by.length?new Date().toISOString():(base&&base.scanned_at)||new Date().toISOString(),by:by.length?'cette appli ('+by.join(' + ')+')':(base&&base.by)||'',zone:zoneOf(),jobs:mg.jobs,recruiters:mg.recruiters,errors:[...errs,...((base&&base.errors)||[])],diag:[...diag,'Total affiché : '+mg.jobs.length+' offre(s), '+mg.recruiters.length+' recruteur(s).'],embedded:!by.length&&!!(base&&base.embedded)};
-done(by.length>0)}
+done(by.length>0);
+if(force===true&&sc().gkey)flash(await mailSuivi('#scanInfo'))}
 const QE=[
 'offres d’emploi aide-soignant ou faisant fonction d’aide-soignant pour étudiant infirmier à Rennes (CHU de Rennes, cliniques, EHPAD)',
 'contrat d’allocation d’études ou offres réservées aux étudiants infirmiers de 3e année à Rennes et en Ille-et-Vilaine (CHU de Rennes, centres hospitaliers)',
@@ -751,7 +754,8 @@ old.forEach(add);
 await fillMails(list,'#empInfo');
 if(ok>0||list.length){sc().emp={at:Date.now(),list};save()}
 drawEmp();
-$('#empInfo').textContent=(ok?ok+'/'+QE.length+' recherches abouties · ':'')+nw+' nouvelle(s) offre(s) retenue(s)'+(rej?', '+rej+' écartée(s) (hors Rennes ou hors sujet)':'')+(errs.length?' ⚠ '+[...new Set(errs)].join(' · '):'')+'.'}
+const avecMail=list.filter(x=>x.email).length,errMail=MAILERR,suivi=await mailSuivi('#empInfo');
+$('#empInfo').textContent=avecMail+'/'+list.length+' offre(s) avec e-mail'+(errMail?' ⚠ '+errMail:'')+' · '+suivi+' '+(ok?ok+'/'+QE.length+' recherches abouties · ':'')+nw+' nouvelle(s) offre(s) retenue(s)'+(rej?', '+rej+' écartée(s) (hors Rennes ou hors sujet)':'')+(errs.length?' ⚠ '+[...new Set(errs)].join(' · '):'')+'.'}
 finally{SCANBUSY=false;GQT='#scanInfo';GQN=QG.length;bt.forEach(b=>{b.disabled=false})}}
 async function empLoad(){try{let f=null,g=null;try{f=await scanFile('emplois.json')}catch(e){}try{g=JSON.parse(document.getElementById('emploisEmbed').textContent)}catch(e){}const jobs=[].concat((f&&f.jobs)||[],(g&&g.jobs)||[]);if(!jobs.length)return;const at=Date.parse((f&&f.scanned_at)||(g&&g.scanned_at))||Date.now(),t0=today(),e=sc().emp||(sc().emp={at:0,list:[]}),hid=sc().hide||[];e.list=(e.list||[]).filter(x=>(x.found||t0)>=addD(t0,-45));const have=new Set(e.list.flatMap(x=>[x.id,normK(x.title+' '+x.company)]));let n=0;jobs.forEach(x=>{const k=x&&normK(x.title+' '+x.company);if(!x||!x.id||have.has(x.id)||have.has(k)||hid.includes(x.id))return;e.list.push(x);have.add(x.id);have.add(k);n++});if(n){e.at=at;save()}drawEmp()}catch(e){}}
 $('#empGo').onclick=scanEmp;
@@ -933,7 +937,7 @@ function fillE(){const x=jobTpl();$('#eSub').value=x.subj;$('#eBody').value=x.bo
 $('#eSave').onclick=()=>{S.mail.emp={s:$('#eSub').value.trim(),b:$('#eBody').value};S.cfgAt=Date.now();save();draw();$('#empInfo').textContent='Modèle de mail emploi enregistré.'};
 $('#eReset').onclick=()=>{if(!confirm('Rétablir le modèle d’origine ?'))return;delete S.mail.emp;S.cfgAt=Date.now();save();fillE();draw()};
 document.querySelectorAll('.allm').forEach(c=>c.onchange=()=>{ALLM=c.checked;drawScan();drawEmp()});
-$('#mailFill').onclick=async()=>{if(!sc().gkey)return flash('Renseigne d’abord la clé Groq.');const L=S.items.filter(i=>!okMail(i.c));let n=0;for(let k=0;k<L.length;k++){$('#empInfo').textContent='Adresses du suivi '+(k+1)+'/'+L.length+'…';const m=await findMail(L[k]);if(m){mut(()=>{L[k].c=(L[k].c?L[k].c+' · ':'')+m;L[k].m=Date.now()});n++}}$('#empInfo').textContent=n+' adresse(s) ajoutée(s), '+(L.length-n)+' piste(s) encore sans e-mail.'};
+$('#mailFill').onclick=async e=>{if(SCANBUSY)return flash('Un scan est déjà en cours : attends la fin.');SCANBUSY=true;e.target.disabled=true;try{$('#empInfo').textContent=await mailSuivi('#empInfo');flash($('#empInfo').textContent)}finally{SCANBUSY=false;e.target.disabled=false}};
 $('#csvZ').onclick=()=>{const q=v=>'"'+String(v||'').replace(/"/g,'""')+'"',rows=S.items.filter(i=>okMail(i.c)).map(i=>[i.n,i.n,okMail(i.c),i.v].map(q).join(','));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff"First Name","Organization","Primary Email","City"\n'+rows.join('\n')],{type:'text/csv'}));a.download='contacts_radar_ibode.csv';a.click()};
 $('#empSpont').onclick=()=>applyJob({});
 $('#empCv').onclick=()=>dlFile(cvFile('emp'));
