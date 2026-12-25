@@ -1,5 +1,5 @@
 {
- "scanned_at": "2026-12-24T10:50:03.707Z",
+ "scanned_at": "2026-12-25T11:00:41.212Z",
  "by": "scan automatique quotidien",
  "zone": "fr",
  "jobs": [
@@ -28,15 +28,15 @@
    "pinned": true
   },
   {
-   "id": "gq-dc9004fae9",
+   "id": "gq-c451ccdd10",
    "kind": "offre",
-   "title": "Apprenti(e) infirmier(e) de Bloc Opératoire Diplômé(e) d'Etat H/F",
-   "company": "GHR Mulhouse Sud Alsace",
-   "city": "Mulhouse",
-   "url": "https://quirecrute.fr/offre/apprenti-e-infirmier-e-de-bloc-operatoire-diplome-e-d-etat-entreprise-mulhouse-274624",
-   "published": "2026-10-21",
+   "title": "Infirmier bloc opératoire en apprentissage",
+   "company": "CHRU de Tours",
+   "city": "Tours",
+   "url": "https://www.chu-tours.fr/ecoles-du-chru-de-tours/infirmier-bloc-operatoire-en-apprentissage/",
+   "published": "2026-02-04",
    "start": "",
-   "source": "QuiRecrute"
+   "source": "chu-tours.fr"
   }
  ],
  "recruiters": [
@@ -113,5 +113,8 @@
    "pinned": true
   }
  ],
- "errors": []
+ "errors": [
+  "Groq : quota atteint (429) après 4 essais",
+  "Recherche web : 4/6 requêtes abouties"
+ ]
 }
