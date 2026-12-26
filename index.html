@@ -1026,9 +1026,14 @@ gkRecover().then(()=>SY.k&&SY.b?Promise.race([syncNow(true),new Promise(r=>setTi
 (()=>{
 const info=t=>$('#outInfo').textContent=t, trash=()=>S.trash||(S.trash=[]), low=v=>String(v||'').toLowerCase().trim();
 const known=(n,m)=>[...S.items,...trash()].some(i=>low(i.n)===low(n)||(m&&low(i.c).includes(m)));
-const drawT=()=>{const L=trash().filter(t=>!S.items.some(i=>i.id===t.id));$('#trash').innerHTML=L.map(t=>`<p>${esc(t.n)} <button type="button" data-back="${esc(t.id)}">Restaurer</button></p>`).join('')||'<p class="meta">Vide.</p>'};
+const visibles=()=>trash().filter(t=>!S.items.some(i=>i.id===t.id));
+const oublie=(n,m)=>(S.oublies||[]).some(o=>o.n===low(n)||(m&&o.c===m));
+const drawT=()=>{const L=visibles();$('#trash').innerHTML=L.length?'<p><button type="button" data-empty>🗑️ Vider la corbeille ('+L.length+')</button></p>'+L.map(t=>`<p>${esc(t.n)} <button type="button" data-back="${esc(t.id)}">Restaurer</button> <button type="button" data-purge="${esc(t.id)}">✕ Supprimer définitivement</button></p>`).join(''):'<p class="meta">Vide.</p>'};
 document.addEventListener('click',e=>{if(!e.target.matches('[data-del]'))return;const id=e.target.closest('.card').dataset.id,it=S.items.find(i=>i.id===id);if(it){S.trash=trash().filter(t=>t.id!==id);S.trash.push({...it});setTimeout(()=>{save();drawT()},0)}},true);
-$('#trash').onclick=e=>{const id=e.target.dataset.back;if(!id)return;const t=trash().find(i=>i.id===id);mut(()=>{delete S.del[id];S.items.push({...t,m:Date.now()});S.trash=trash().filter(i=>i.id!==id)});drawT()};
+$('#trash').onclick=e=>{const d=e.target.dataset,tout='empty' in d;
+if(tout||d.purge){const L=visibles().filter(t=>tout||t.id===d.purge);if(!L.length||!confirm(tout?'Vider la corbeille ? C’est définitif.':'Supprimer définitivement « '+L[0].n+' » ?'))return;
+S.oublies=[...(S.oublies||[]),...L.map(t=>({n:low(t.n),c:okMail(t.c)}))].slice(-300);S.trash=tout?[]:trash().filter(t=>t.id!==d.purge);save();drawT();return}
+const id=d.back;if(!id)return;const t=trash().find(i=>i.id===id);mut(()=>{delete S.del[id];S.items.push({...t,m:Date.now()});S.trash=trash().filter(i=>i.id!==id)});drawT()};
 $('#xlsOut').onclick=()=>{if(!window.XLSX)return info('Module Excel non chargé : vérifie la connexion.');const rows=S.items.map(i=>({Nom:i.n,Ville:i.v,'E-mail':okMail(i.c),Contact:i.c,Lien:i.u,Statut:(typeof ST==='object'&&ST[i.st])||i.st,Date:i.d,Note:i.note}));const b=XLSX.utils.book_new();XLSX.utils.book_append_sheet(b,XLSX.utils.json_to_sheet(rows),'Suivi');XLSX.writeFile(b,'suivi_ibode_sarah.xlsx')};
 $('#impBtn').onclick=()=>$('#impF').click();
 $('#impF').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(!window.XLSX)return info('Module Excel non chargé : vérifie la connexion.');
@@ -1038,7 +1043,7 @@ let V=[];
 const Q=['CHU, hôpitaux et cliniques disposant d’un bloc opératoire en Bretagne et dans le Grand Ouest qui acceptent les candidatures spontanées d’infirmiers, pour un apprentissage IBODE en 2027','établissements de santé, EHPAD et cliniques de Rennes et alentours qui acceptent les candidatures spontanées d’étudiants infirmiers de 3e année (aide-soignant, FFAS, vacations)'];
 $('#veille').onclick=async e=>{if(!sc().gkey)return info('Renseigne d’abord la clé Groq.');if(SCANBUSY)return info('Un scan est déjà en cours.');SCANBUSY=true;e.target.disabled=true;const out=[];let err='';
 try{for(let i=0;i<Q.length;i++){info('Veille '+(i+1)+'/'+Q.length+'…');try{out.push(...await groqQ('Recherche sur le web : '+Q[i]+'. N’invente rien. Réponds uniquement par un tableau JSON [{"name":"…","city":"…","url":"page de candidature https","email":"adresse de recrutement publiée, sinon vide"}].',true))}catch(x){err=x.message}}
-let no=0;V=[];for(const o of out){const n=String(o&&o.name||''),m=okMail(o&&o.email);if(!n||known(n,m)||V.some(v=>low(v.n)===low(n)))continue;if(!m){no++;continue}V.push({n,v:String(o.city||''),u:okUrl(String(o.url||'')),c:m})}
+let no=0;V=[];for(const o of out){const n=String(o&&o.name||''),m=okMail(o&&o.email);if(!n||known(n,m)||oublie(n,m)||V.some(v=>low(v.n)===low(n)))continue;if(!m){no++;continue}V.push({n,v:String(o.city||''),u:okUrl(String(o.url||'')),c:m})}
 $('#veilleGrid').innerHTML=V.map((v,i)=>`<article class="card"><h3>${esc(v.n)}</h3><p class="meta">${esc(v.v)} · ✉️ ${esc(v.c)} (à vérifier)</p><div class="act">${v.u?`<a href="${esc(v.u)}" target="_blank" rel="noopener">Page de candidature</a>`:''}<button type="button" data-v="${i}">Ajouter au suivi</button></div></article>`).join('');
 info(V.length+' employeur(s) avec e-mail, '+no+' sans e-mail écarté(s).'+(err?' ⚠ '+err:''))}finally{SCANBUSY=false;e.target.disabled=false}};
 $('#veilleGrid').onclick=e=>{const v=V[e.target.dataset.v];if(!v)return;mut(()=>S.items.push({id:'v'+Date.now(),t:'prive',st:'rep',d:'',note:'Veille : candidature spontanée',m:Date.now(),...v}));e.target.disabled=true};
