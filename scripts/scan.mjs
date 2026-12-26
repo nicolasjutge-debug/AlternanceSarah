@@ -61,7 +61,9 @@ const QUERIES = [
   'annonces Hublo ou plateformes de recrutement santé proposant un contrat d’apprentissage infirmier de bloc opératoire',
   'CFA et écoles IBODE qui cherchent ou relaient des employeurs pour un contrat d’apprentissage IBODE'
 ];
-const NQ = Math.max(1, parseInt(process.env.SCAN_QUERIES, 10) || QUERIES.length); // variable SCAN_QUERIES : moins de requêtes = moins de quota
+const NQ = Math.max(1, parseInt(process.env.SCAN_QUERIES, 10) || 2); // requêtes par passage (offres, puis emploi), à tour de rôle pour ménager le quota
+const JOUR = Math.floor(Date.now() / 864e5);
+const duJour = l => Array.from({ length: Math.min(NQ, l.length) }, (_, k) => l[(JOUR * NQ + k) % l.length]);
 const PROMPT = q => `Date du jour : ${new Date().toISOString().slice(0, 10)}.
 Recherche sur le web : ${q}.
 Ne retiens que des annonces actuelles et réelles que tu as trouvées, avec leur lien direct (https). N'invente rien.
@@ -69,7 +71,9 @@ Réponds uniquement par un tableau JSON, sans texte autour, de la forme :
 [{"title":"…","company":"…","city":"…","url":"https://…","published":"AAAA-MM-JJ ou vide","email":"adresse de recrutement réellement publiée, sinon vide","source":"site où tu l'as vue"}]
 Si tu ne trouves rien, réponds [].`;
 
+let epuise = false;
 async function groq(q, brut) {
+  if (epuise) throw new Error('Groq : quota atteint (429)');
   for (let essai = 1; essai <= 4; essai++) {
     const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
@@ -84,6 +88,7 @@ async function groq(q, brut) {
     if (!m) return [];
     try { const a = JSON.parse(m[0]); return Array.isArray(a) ? a : []; } catch { return []; }
   }
+  epuise = true;
   throw new Error('Groq : quota atteint (429) après 4 essais');
 }
 const pertinent = x => /ibode|bloc op/i.test([x.title, x.company, x.url].join(' ')) && /apprenti|alternan|cfa|ecole|école|institut|formation/i.test([x.title, x.company, x.url].join(' '));
@@ -96,16 +101,16 @@ async function joignable(u) { // une adresse qui renvoie 404 ou ne répond pas e
 async function fromGroq() {
   if (!process.env.GROQ_API_KEY) return [];
   const out = []; let ok = 0;
-  for (const q of QUERIES.slice(0, NQ)) {
+  for (const q of duJour(QUERIES)) {
     try { out.push(...await groq(q)); ok++; } catch (e) { errors.push(e.message); if (/HTTP (400|401|403|404)|quota atteint/.test(e.message)) break; } // clé, modèle refusé ou quota épuisé : inutile d'insister
   }
-  if (ok < NQ) errors.push(`Recherche web : ${ok}/${NQ} requêtes abouties`);
+  if (ok < duJour(QUERIES).length) errors.push(`Recherche web : ${ok}/${duJour(QUERIES).length} requêtes abouties`);
   const vus = new Set(); const res = [];
   for (const x of out) {
     const url = okUrl(x && x.url); if (!url || !x.title) continue;
     const e = { id: 'gq-' + h(url), kind: 'offre', title: String(x.title).slice(0, 160), email: okMail(x.email), company: String(x.company || '').slice(0, 120),
       city: String(x.city || '').slice(0, 80), url, published: /^\d{4}-\d{2}-\d{2}$/.test(x.published || '') ? x.published : '',
-      start: '', source: String(x.source || 'Recherche web').slice(0, 80) };
+      start: '', source: String(x.source || 'Recherche web').slice(0, 80), found: new Date().toISOString().slice(0, 10) };
     const cle = norm(e.title + ' ' + e.company);
     if (vus.has(e.id) || vus.has(cle) || !pertinent(e)) continue;
     if (!(await joignable(url))) continue;
@@ -123,65 +128,47 @@ async function surPage(m, u) {
     return (await r.text()).toLowerCase().replace(/&#64;|&#x40;|%40/g, '@').includes(m);
   } catch { return false; }
 }
-let resteMails = Math.max(0, parseInt(process.env.SCAN_MAILS, 10) || 20); // recherches d'adresses par passage
-async function completer(list, avant) {
+const t0 = new Date().toISOString().slice(0, 10);
+const addD = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+const RESERVE = Math.max(1, parseInt(process.env.SCAN_RESERVE_MAILS, 10) || 2); // adresses cherchées AVANT les offres
+let resteMails = Math.max(RESERVE, parseInt(process.env.SCAN_MAILS, 10) || 8);  // total par passage
+async function chercher(list, max = resteMails) {
+  if (!process.env.GROQ_API_KEY) return;
+  for (const x of list) {
+    if (resteMails <= 0 || max <= 0 || epuise) break;
+    if (x.email || (x.essai && x.essai > addD(t0, -7))) continue; // nouvelle tentative au bout de 7 jours
+    resteMails--; max--;
+    try {
+      const a = await groq(`Cherche sur le web l’adresse e-mail officielle de recrutement (RH, direction des soins) de : ${x.company || x.title} ${x.city || ''}. N’invente et ne déduis aucune adresse. Réponds uniquement par [{"email":"…","url":"page https où elle figure"}] ou [].`, true);
+      for (const y of a) { const m = okMail(y && y.email); if (await surPage(m, y.url)) { x.email = m; x.emailUrl = y.url; break; } }
+      x.essai = t0;
+    } catch (e) { errors.push('Recherche d’adresses : ' + e.message); resteMails = 0; }
+  }
+}
+async function reporter(list, avant) { // reprend les adresses déjà connues et contrôle les nouvelles
   const connus = new Map((avant || []).map(x => [x.id, x]));
   for (const x of list) {
     const p = connus.get(x.id);
-    if (p && p.email) x.email = p.email;
-    else if (x.email && !x.pinned && !(await surPage(x.email, x.url))) x.email = '';
-    if (p && p.essai) x.essai = p.essai;
-  }
-  if (!process.env.GROQ_API_KEY) return;
-  const limite = Date.now() - 7 * 864e5; // nouvelle tentative au bout de 7 jours
-  for (const x of list) {
-    if (resteMails <= 0) break;
-    if (x.email || (x.essai && Date.parse(x.essai) > limite)) continue;
-    resteMails--;
-    try {
-      const a = await groq(`Cherche sur le web l’adresse e-mail officielle de recrutement (RH, direction des soins) de : ${x.company || x.title} ${x.city || ''}. N’invente et ne déduis aucune adresse. Réponds uniquement par [{"email":"…","url":"page https où elle figure"}] ou [].`, true);
-      for (const y of a) { const m = okMail(y && y.email); if (await surPage(m, y.url)) { x.email = m; break; } }
-      x.essai = new Date().toISOString().slice(0, 10);
-    } catch (e) { console.log(' ! adresses :', e.message); resteMails = 0; }
+    if (p && p !== x) { if (p.email) x.email = p.email; if (p.essai) x.essai = p.essai; }
+    if (x.email && !(p && p.email) && !x.pinned && !(await surPage(x.email, x.url))) x.email = '';
   }
 }
 
-async function offres() {
-// --- Assemblage
-const [a, g] = await Promise.all([fromLba(), fromGroq()]);
-const jobs = []; const seen = new Set();
-for (const x of [...pinned(prev.jobs), ...a.jobs, ...g]) {
-  const k = norm(x.title + ' ' + x.company);
-  if (seen.has(x.id) || seen.has(k)) continue; seen.add(x.id); seen.add(k); jobs.push(x);
+// --- Fiches préenregistrées dans index.html et encore sans adresse
+function fichesSansMail() {
+  try {
+    const page = fs.readFileSync('index.html', 'utf8');
+    const connuesAppli = (page.match(/const F=\{.*?\},M=\{.*?\};/) || [''])[0];
+    const champ = (l, k) => (l.match(new RegExp('[{,]' + k + ":'((?:[^'\\\\]|\\\\.)*)'")) || [])[1] || '';
+    const bloc = nom => { const d = page.indexOf('const ' + nom + '='); return d < 0 ? [] : page.slice(d, page.indexOf('}];', d) + 1).split('\n'); };
+    return [...bloc('SEED'), ...bloc('SUG')].map(l => { // fiches du suivi, puis suggestions
+      const id = champ(l, 'id'), n = champ(l, 'n');
+      if (!id || !n || okMail(l) || new RegExp('[{,]' + id + ':').test(connuesAppli)) return null;
+      return { id, title: n, company: n, city: champ(l, 'v'), ...(prev.contacts || {})[id] };
+    }).filter(Boolean);
+  } catch (e) { console.log(' ! fiches non lues :', e.message); return []; }
 }
-const recruiters = []; const rs = new Set();
-for (const x of [...pinned(prev.recruiters), ...a.recruiters]) { if (rs.has(x.id)) continue; rs.add(x.id); recruiters.push(x); }
 
-await completer(jobs, prev.jobs);
-await completer(recruiters, prev.recruiters);
-
-const aucuneSource = !process.env.LBA_TOKEN && !process.env.GROQ_API_KEY;
-if (aucuneSource) errors.push('Aucune clé configurée (secrets IBODE_GROQ_KEY ou IBODE_LBA_TOKEN) : seules les entrées épinglées sont conservées.');
-// Si toutes les sources ont échoué, on garde l'ancien fichier tel quel plutôt que de tout effacer
-const tropVide = (a.jobs.length + g.length + a.recruiters.length) === 0 && errors.length > 0 && !aucuneSource;
-const erreurs = [...new Set(errors)];
-const sortie = tropVide ? { ...prev, errors: erreurs } : {
-  scanned_at: new Date().toISOString(), by: 'scan automatique quotidien', zone: 'fr',
-  jobs, recruiters, errors: erreurs
-};
-fs.writeFileSync(FILE, JSON.stringify(sortie, null, 1) + '\n');
-// Met aussi à jour la copie intégrée dans index.html (l'appli fonctionne même si offres.json est introuvable)
-try {
-  const page = fs.readFileSync('index.html', 'utf8');
-  const bloc = '<!--OFFRES--><script type="application/json" id="offresEmbed">' + JSON.stringify(sortie).replace(/</g, '\\u003c') + '</script><!--/OFFRES-->';
-  if (/<!--OFFRES-->[\s\S]*?<!--\/OFFRES-->/.test(page)) fs.writeFileSync('index.html', page.replace(/<!--OFFRES-->[\s\S]*?<!--\/OFFRES-->/, () => bloc));
-} catch (e) { console.log(' ! index.html non mis à jour :', e.message); }
-console.log(`offres: ${sortie.jobs.length} · recruteurs: ${sortie.recruiters.length} · erreurs: ${errors.length}`);
-erreurs.forEach(e => console.log(' !', e));
-
-}
-// --- Emploi 3e année (onglet « Emploi 3ᵉ année » de l'appli) -> emplois.json : mêmes clés, mêmes garde-fous (liens vérifiés)
-async function emploi() {
 const QE=[
 'offres d’emploi aide-soignant ou faisant fonction d’aide-soignant pour étudiant infirmier à Rennes (CHU de Rennes, cliniques, EHPAD)',
 'contrat d’allocation d’études ou offres réservées aux étudiants infirmiers de 3e année à Rennes et en Ille-et-Vilaine (CHU de Rennes, centres hospitaliers)',
@@ -190,22 +177,19 @@ const QE=[
 'offres d’emploi pour étudiant infirmier 3e année (aide-soignant, FFAS, ASH, vacations) à Rennes sur Hellowork, France Travail, Indeed ou LinkedIn',
 'offres d’emploi étudiant infirmier ou aide-soignant à Rennes dans les hôpitaux publics sur choisirleservicepublic.gouv.fr et PASS',
 'offres d’emploi étudiant infirmier ou aide-soignant à Rennes dans les cliniques et groupes privés (Elsan, Ramsay, Vivalto, Hôpitaux Privés Rennais)',
-'annonces Hublo ou plateformes de recrutement santé pour étudiant infirmier ou aide-soignant à Rennes',
-'offres d’emploi étudiant infirmier ou aide-soignant à Rennes sur Meteojob, Optioncarriere, StudentJob, Jobaviz (jobs étudiants), Staffsanté ou Emploi Soignant',
-'missions d’intérim santé pour étudiant infirmier faisant fonction d’aide-soignant à Rennes (Appel Médical, Adecco Médical, Vitalis Médical)',
-'recrutement d’aide-soignant ou d’étudiant infirmier au CHGR, au Centre Eugène Marquis, au Pôle Saint-Hélier, chez VYV3 Bretagne, à l’ADMR et dans les EHPAD de Rennes et alentours'];
-const pertEmp=x=>{const s=[x.title,x.company,x.url,x.city].join(' ');return /infirmi|\bide\b|aide.?soignant|\bffas\b|\bash\b|agent de service|auxiliaire|brancardier|allocation d.[ée]tudes|[ée]tudiant|vacat|soins|sant[ée]/i.test(s)&&/rennes|ille.et.vilaine|\(35\)|\b35\d{3}\b|cesson|saint.gr[ée]goire|chantepie|betton|bruz|vern.sur.seiche|le rheu|pac[ée]|mordelles|thorign[ée]|chartres.de.bretagne|saint.jacques/i.test(s)&&!/m[ée]decin|cadre de sant[ée]|directeur|directrice|pharmacien|kin[ée]sith|psychologue|orthophon/i.test(s)};
-const EF = 'emplois.json', t0 = new Date().toISOString().slice(0, 10);
-const addD = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+'annonces Hublo ou plateformes de recrutement santé pour étudiant infirmier ou aide-soignant à Rennes'];
+const pertEmp=x=>{const s=[x.title,x.company,x.url,x.city].join(' ');return /infirmi|\bide\b|aide.?soignant|\bffas\b|\bash\b|agent de service|auxiliaire|brancardier|allocation d.[ée]tudes|[ée]tudiant|vacat|soins|sant[ée]/i.test(s)&&!/m[ée]decin|cadre de sant[ée]|directeur|directrice|pharmacien|kin[ée]sith|psychologue|orthophon/i.test(s)&&(!x.city||/rennes|ille.et.vilaine|\(35\)|\b35\d{3}\b|cesson|saint.gr[ée]goire|chantepie|betton|bruz|vern.sur.seiche|le rheu|pac[ée]|mordelles|thorign[ée]|chartres.de.bretagne|saint.jacques/i.test(s))};
+const EF = 'emplois.json';
 let prevE = { jobs: [] };
 try { prevE = JSON.parse(fs.readFileSync(EF, 'utf8')); } catch { /* premier scan */ }
-const errsE = []; const newE = []; let okE = 0;
-if (process.env.GROQ_API_KEY) {
-  const brut = [];
-  for (const q of QE.map((_, i) => QE[(i + new Date().getUTCDate() * 3) % QE.length])) {
+const errsE = []; let okE = 0;
+async function emploiWeb() {
+  if (!process.env.GROQ_API_KEY) return [];
+  const brut = [], requetes = duJour(QE), res = [];
+  for (const q of requetes) {
     try { brut.push(...await groq(q)); okE++; } catch (e) { errsE.push(e.message); if (/HTTP (400|401|403|404)|quota atteint/.test(e.message)) break; }
   }
-  if (okE < QE.length) errsE.push(`Emploi 3e année : ${okE}/${QE.length} requêtes abouties`);
+  if (okE < requetes.length) errsE.push(`Emploi 3e année : ${okE}/${requetes.length} requêtes abouties`);
   const vus = new Set();
   for (const x of brut) {
     const url = okUrl(x && x.url); if (!url || !x.title) continue;
@@ -214,26 +198,68 @@ if (process.env.GROQ_API_KEY) {
     const cle = norm(e.title + ' ' + e.company);
     if (vus.has(e.id) || vus.has(cle) || !pertEmp(e)) continue;
     if (!(await joignable(url))) continue;
-    vus.add(e.id); vus.add(cle); newE.push(e);
+    vus.add(e.id); vus.add(cle); res.push(e);
   }
+  return res;
 }
+
+// --- Déroulé : adresses réservées, puis recherches, puis adresses restantes
+const fiches = fichesSansMail();
+await chercher([...fiches, ...(prevE.jobs || []), ...(prev.jobs || [])], RESERVE);
+const lbaRes = fromLba();
+let g, newE; // un jour sur deux, l'emploi passe en premier : le quota ne prive pas toujours la même recherche
+if (JOUR % 2) { newE = await emploiWeb(); g = await fromGroq(); } else { g = await fromGroq(); newE = await emploiWeb(); }
+const a = await lbaRes;
+
+const jobs = []; const seen = new Set();
+const anciennes = (prev.jobs || []).filter(x => String(x.id).startsWith('gq-') && (x.found = x.found || t0) >= addD(t0, -14));
+for (const x of [...pinned(prev.jobs), ...a.jobs, ...g, ...anciennes]) {
+  const k = norm(x.title + ' ' + x.company);
+  if (seen.has(x.id) || seen.has(k)) continue; seen.add(x.id); seen.add(k); jobs.push(x);
+}
+const recruiters = []; const rs = new Set();
+for (const x of [...pinned(prev.recruiters), ...a.recruiters]) { if (rs.has(x.id)) continue; rs.add(x.id); recruiters.push(x); }
 const gardes = (prevE.jobs || []).filter(x => x.pinned || (x.found || t0) >= addD(t0, -45));
 const emplois = []; const vuE = new Set();
 for (const x of [...gardes, ...newE]) { const k = norm(x.title + ' ' + x.company); if (vuE.has(x.id) || vuE.has(k)) continue; vuE.add(x.id); vuE.add(k); emplois.push(x); }
-await completer(emplois, prevE.jobs);
-if (process.env.GROQ_API_KEY && okE === 0 && newE.length === 0) console.log(' ! Emploi 3e année : aucune recherche aboutie, emplois.json laissé tel quel');
+
+await reporter(jobs, prev.jobs);
+await reporter(recruiters, prev.recruiters);
+await reporter(emplois, prevE.jobs);
+await chercher([...fiches, ...emplois, ...jobs, ...recruiters]);
+
+const contacts = { ...(prev.contacts || {}) };
+for (const f of fiches) if (f.email || f.essai) contacts[f.id] = { email: f.email || '', url: f.emailUrl || f.url || '', essai: f.essai };
+
+function integrer(nom, id, data) { // copie dans index.html : l'appli fonctionne même sans le fichier .json
+  try {
+    const page = fs.readFileSync('index.html', 'utf8');
+    const re = new RegExp(`<!--${nom}-->[\\s\\S]*?<!--/${nom}-->`);
+    const bloc = `<!--${nom}--><script type="application/json" id="${id}">` + JSON.stringify(data).replace(/</g, '\\u003c') + `</script><!--/${nom}-->`;
+    if (re.test(page)) fs.writeFileSync('index.html', page.replace(re, () => bloc));
+  } catch (e) { console.log(' ! index.html non mis à jour :', e.message); }
+}
+
+const aucuneSource = !process.env.LBA_TOKEN && !process.env.GROQ_API_KEY;
+if (aucuneSource) errors.push('Aucune clé configurée (secrets IBODE_GROQ_KEY ou IBODE_LBA_TOKEN) : seules les entrées épinglées sont conservées.');
+// Si toutes les sources ont échoué, on garde l'ancien contenu plutôt que de tout effacer
+const tropVide = (a.jobs.length + g.length + a.recruiters.length) === 0 && errors.length > 0 && !aucuneSource;
+const erreurs = [...new Set(errors)];
+const sortie = tropVide ? { ...prev, contacts, errors: erreurs } : {
+  scanned_at: new Date().toISOString(), by: 'scan automatique quotidien', zone: 'fr',
+  jobs, recruiters, contacts, errors: erreurs
+};
+fs.writeFileSync(FILE, JSON.stringify(sortie, null, 1) + '\n');
+integrer('OFFRES', 'offresEmbed', sortie);
+console.log(`offres: ${(sortie.jobs || []).length} · recruteurs: ${(sortie.recruiters || []).length} · erreurs: ${erreurs.length}`);
+erreurs.forEach(e => console.log(' !', e));
+
+if (process.env.GROQ_API_KEY && okE === 0 && emplois.length === 0) console.log(' ! Emploi 3e année : aucune recherche aboutie, emplois.json non créé');
 else {
   const sortieE = { scanned_at: new Date().toISOString(), by: 'scan automatique quotidien', jobs: emplois, errors: [...new Set(errsE)] };
   fs.writeFileSync(EF, JSON.stringify(sortieE, null, 1) + '\n');
-  try { // copie intégrée dans index.html (bloc EMPLOIS), comme pour les offres
-    const page = fs.readFileSync('index.html', 'utf8');
-    const bloc = '<!--EMPLOIS--><script type="application/json" id="emploisEmbed">' + JSON.stringify(sortieE).replace(/</g, '\\u003c') + '</script><!--/EMPLOIS-->';
-    if (/<!--EMPLOIS-->[\s\S]*?<!--\/EMPLOIS-->/.test(page)) fs.writeFileSync('index.html', page.replace(/<!--EMPLOIS-->[\s\S]*?<!--\/EMPLOIS-->/, () => bloc));
-  } catch (e) { console.log(' ! index.html non mis à jour (emplois) :', e.message); }
+  integrer('EMPLOIS', 'emploisEmbed', sortieE);
 }
 console.log(`emplois 3e année: ${emplois.length} (nouveaux : ${newE.length}) · erreurs: ${errsE.length}`);
 errsE.forEach(e => console.log(' !', e));
-}
-
-// quota Groq limité : l’ordre alterne d’un jour à l’autre
-for (const f of new Date().getUTCDate() % 2 ? [emploi, offres] : [offres, emploi]) await f();
+console.log(`fiches préenregistrées sans e-mail : ${fiches.length} (${fiches.filter(f => f.email).length} trouvée(s))`);
