@@ -1,5 +1,5 @@
 {
- "scanned_at": "2026-12-25T11:00:41.212Z",
+ "scanned_at": "2026-12-26T01:52:45.508Z",
  "by": "scan automatique quotidien",
  "zone": "fr",
  "jobs": [
@@ -28,15 +28,16 @@
    "pinned": true
   },
   {
-   "id": "gq-c451ccdd10",
+   "id": "gq-60a349825a",
    "kind": "offre",
-   "title": "Infirmier bloc opératoire en apprentissage",
-   "company": "CHRU de Tours",
-   "city": "Tours",
-   "url": "https://www.chu-tours.fr/ecoles-du-chru-de-tours/infirmier-bloc-operatoire-en-apprentissage/",
-   "published": "2026-02-04",
+   "title": "DE – Infirmier de bloc opératoire",
+   "email": "pfps@chu-rennes.fr",
+   "company": "CHU Rennes",
+   "city": "Rennes",
+   "url": "https://pfps-churennes.bzh/formation/formation-initiale/ibode/",
+   "published": "",
    "start": "",
-   "source": "chu-tours.fr"
+   "source": "pfps-churennes.bzh"
   }
  ],
  "recruiters": [
@@ -115,6 +116,6 @@
  ],
  "errors": [
   "Groq : quota atteint (429) après 4 essais",
-  "Recherche web : 4/6 requêtes abouties"
+  "Recherche web : 3/6 requêtes abouties"
  ]
 }
