@@ -581,8 +581,8 @@ await gh('/actions/secrets/'+nom,{method:'PUT',body:JSON.stringify({encrypted_va
 localStorage.setItem(GHK,$('#ghRepo').value.trim());
 ghMsg('✓ Secret(s) créé(s) dans le dépôt : '+ok.join(', ')+'. Lance maintenant le scan.')}
 catch(e){ghMsg('✗ '+e.message)}b.disabled=false};
-$('#ghRun').onclick=async()=>{try{const d=(await gh('')).default_branch||'main';await gh('/actions/workflows/scan.yml/dispatches',{method:'POST',body:JSON.stringify({ref:d})});ghMsg('✓ Scan lancé. Compte 3 à 5 minutes, puis rouvre l’appli : les offres se mettent à jour.')}catch(e){ghMsg('✗ '+e.message)}};
-const ghLinks=()=>{const r=$('#ghRepo').value.trim(),b=/^[\w.-]+\/[\w.-]+$/.test(r)?'https://github.com/'+r:'';$('#ghL2').href=b?b+'/settings/secrets/actions/new':'#';$('#ghL3').href=b?b+'/actions/workflows/scan.yml':'#'};
+$('#ghRun').onclick=async()=>{try{const d=(await gh('')).default_branch||'main';const o={method:'POST',body:JSON.stringify({ref:d})};await gh('/actions/workflows/scan-ibode.yml/dispatches',o).catch(()=>gh('/actions/workflows/scan.yml/dispatches',o));ghMsg('✓ Scan lancé. Compte 3 à 5 minutes, puis rouvre l’appli : les offres se mettent à jour.')}catch(e){ghMsg('✗ '+e.message)}};
+const ghLinks=()=>{const r=$('#ghRepo').value.trim(),b=/^[\w.-]+\/[\w.-]+$/.test(r)?'https://github.com/'+r:'';$('#ghL2').href=b?b+'/settings/secrets/actions/new':'#';$('#ghL3').href=b?b+'/actions':'#'};
 $('#ghRepo').oninput=ghLinks;ghLinks();
 /*GH-END*/
 $('#at').innerHTML=Object.entries(TY).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');
@@ -766,7 +766,7 @@ const QE=[
 'offres d’emploi étudiant infirmier ou aide-soignant à Rennes sur Meteojob, Optioncarriere, StudentJob, Jobaviz (jobs étudiants), Staffsanté ou Emploi Soignant',
 'missions d’intérim santé pour étudiant infirmier faisant fonction d’aide-soignant à Rennes (Appel Médical, Adecco Médical, Vitalis Médical)',
 'recrutement d’aide-soignant ou d’étudiant infirmier au CHGR, au Centre Eugène Marquis, au Pôle Saint-Hélier, chez VYV3 Bretagne, à l’ADMR et dans les EHPAD de Rennes et alentours'];
-const pertEmp=x=>{const s=[x.title,x.company,x.url,x.city].join(' ');return /infirmi|\bide\b|aide.?soignant|\bffas\b|\bash\b|agent de service|auxiliaire|brancardier|allocation d.[ée]tudes|[ée]tudiant|vacat|soins|sant[ée]/i.test(s)&&(!x.city||/rennes|ille.et.vilaine|\(35\)|\b35\d{3}\b|cesson|saint.gr[ée]goire|chantepie|betton|bruz|vern.sur.seiche|le rheu|pac[ée]|mordelles|thorign[ée]|chartres.de.bretagne|saint.jacques/i.test(x.city)||/rennes|ille.et.vilaine|\(35\)|\b35\d{3}\b|cesson|saint.gr[ée]goire|chantepie|betton|bruz|vern.sur.seiche|le rheu|pac[ée]|mordelles|thorign[ée]|chartres.de.bretagne|saint.jacques/i.test(s)&&!/m[ée]decin|cadre de sant[ée]|directeur|directrice|pharmacien|kin[ée]sith|psychologue|orthophon/i.test(s))};
+const pertEmp=x=>{const s=[x.title,x.company,x.url,x.city].join(' ');return /infirmi|\bide\b|aide.?soignant|\bffas\b|\bash\b|agent de service|auxiliaire|brancardier|allocation d.[ée]tudes|[ée]tudiant|vacat|soins|sant[ée]/i.test(s)&&!/m[ée]decin|cadre de sant[ée]|directeur|directrice|pharmacien|kin[ée]sith|psychologue|orthophon/i.test(s)&&(!x.city||/rennes|ille.et.vilaine|\(35\)|\b35\d{3}\b|cesson|saint.gr[ée]goire|chantepie|betton|bruz|vern.sur.seiche|le rheu|pac[ée]|mordelles|thorign[ée]|chartres.de.bretagne|saint.jacques/i.test(x.city)||/rennes|ille.et.vilaine|\(35\)|\b35\d{3}\b|cesson|saint.gr[ée]goire|chantepie|betton|bruz|vern.sur.seiche|le rheu|pac[ée]|mordelles|thorign[ée]|chartres.de.bretagne|saint.jacques/i.test(s))};
 function drawEmp(){const e=sc().emp,L=((e&&e.list)||[]).filter(x=>!sc().hide.includes(x.id));
 $('#empGrid').innerHTML=L.map(scCard).join('')||'<p class="empty">Aucune offre pour l’instant : clique « Chercher des emplois ».</p>';
 if(e&&e.at&&!SCANBUSY)$('#empInfo').textContent='Dernière recherche : '+new Date(e.at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})+' · '+L.length+' offre(s) affichée(s), dont '+L.filter(x=>!sc().seen.includes(x.id)).length+' nouvelle(s).'}
@@ -1089,6 +1089,16 @@ mut(()=>{const it=cible&&S.items.find(i=>i.id===cible);if(it){it.c=it.c?it.c+' �
 document.addEventListener('click',e=>{const b=e.target.closest('[data-find]');if(!b)return;const it=S.items.find(i=>i.id===b.dataset.find);if(it)chercher(it.n+' '+(it.v||''),it.id)});
 const boutons=()=>document.querySelectorAll('.card[data-id] [data-del]').forEach(d=>{const card=d.closest('.card');if(!card.querySelector('[data-find]'))d.insertAdjacentHTML('beforebegin',`<button type="button" data-find="${esc(card.dataset.id)}">🔎 Rechercher le contact</button> `)});
 new MutationObserver(boutons).observe(document.body,{childList:true,subtree:true});boutons();
+})();
+</script>
+<script>
+(()=>{
+const appliquer=d=>{const C=d&&d.contacts;if(!C)return;const bon=i=>{const c=C[i.id];return c&&c.email&&!okMail(i.c)&&!(S.bad||[]).includes(c.email)&&!(i.note||'').includes(c.email)};
+const txt=i=>(i.c?i.c+' · ':'')+C[i.id].email+' (trouvé par le scan, à vérifier)';
+SUG.filter(bon).forEach(i=>{i.c=txt(i)});
+const L=S.items.filter(bon);if(L.length)mut(()=>L.forEach(i=>{i.c=txt(i);i.m=Date.now()}))};
+try{appliquer(JSON.parse($('#offresEmbed').textContent))}catch(e){}
+if(location.protocol!=='file:')fetch('offres.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(appliquer).catch(()=>{});
 })();
 </script>
 </body>
