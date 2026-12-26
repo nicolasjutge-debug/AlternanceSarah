@@ -403,6 +403,7 @@ const card=i=>`<article class="card" data-id="${esc(i.id)}" data-st="${esc(i.st)
 <label>Dernière action<input type="date" data-f="d" value="${esc(i.d)}"></label></div>
 <label>Relancer le (rappel pop-up)<input type="date" data-f="rd" value="${esc(i.rd||'')}"></label>
 <label>Contact<input data-f="c" value="${esc(i.c)}" placeholder="Nom, e-mail, téléphone"></label>
+<div class="act"><button type="button" data-find>${okMail(i.c)?'🔄 Actualiser le contact':'🔍 Rechercher le contact'}</button><a href="${G('"'+String(i.n).split(' · ').pop()+'" '+(i.v||'')+' recrutement e-mail')}" target="_blank" rel="noopener">Chercher sur le web</a></div>
 <label>Notes<textarea data-f="note" rows="3">${esc(i.note)}</textarea></label>
 ${cardAct(i)}<button class="del" type="button" data-del>Supprimer cette piste</button></article>`;
 function cardAct(i){const r=nextR(i),em=emails(i).length,open=!isSent(i)&&!['ent','ok','ko'].includes(i.st),b=[];let h='';
@@ -431,6 +432,7 @@ mut(()=>{const it=S.items.find(x=>x.id===id),was=SENT.includes(it.st);it[f]=e.ta
 const delClick=e=>{if(!e.target.matches('[data-del]'))return;const id=e.target.closest('.card').dataset.id,it=S.items.find(x=>x.id===id);
 if(confirm('Supprimer « '+it.n+' » ? Le bouton Annuler permet de la récupérer.'))mut(()=>{S.del[id]=Date.now();S.items=S.items.filter(x=>x.id!==id)})};
 const gridClick=e=>{const t=e.target,c=t.closest('.card'),it=c&&S.items.find(x=>x.id===c.dataset.id);if(!it)return;
+if(t.matches('[data-find]'))return contactPiste(it,t);
 if(t.matches('[data-site]'))return mut(()=>{it.st='site';it.sd=it.d=today();it.rl=0;it.rd='';it.m=Date.now()});
 if(t.matches('[data-sent]'))return mut(()=>{it.st='env';it.sd=it.d=today();it.rl=0;it.m=Date.now()});
 if(t.matches('[data-rsent]'))return mut(()=>{it.rl=(it.rl||0)+1;it.rd='';it.d=today();it.m=Date.now()});
@@ -446,8 +448,8 @@ $('#undo').onclick=()=>{const ops=S.hist.pop();if(!ops)return;const now=Date.now
 ops.forEach(o=>{if(o.a){S.items=S.items.filter(i=>i.id!==o.a);S.del[o.a]=now}else if(o.b){const x={...o.b,m:now},k=S.items.findIndex(i=>i.id===x.id);delete S.del[x.id];if(k<0)S.items.push(x);else S.items[k]=x}});
 save();draw();flash('Dernière modification annulée.')};
 function liveRes(){const c=S.scan.cache;return c&&S.scan.last&&c.by&&Array.isArray(c.jobs)?{at:S.scan.last,scanned_at:c.scanned_at,by:c.by,zone:c.zone,jobs:[...c.jobs].sort((a,b)=>a.id<b.id?-1:1),recruiters:[...(c.recruiters||[])].sort((a,b)=>a.id<b.id?-1:1),errors:c.errors||[]}:null}
-function buildExport(){const em=S.scan.emp;return{app:'radar-ibode',v:2,at:new Date().toISOString(),items:S.items,seen:S.seen,del:S.del,mail:S.mail,maxBcc:S.maxBcc||15,cfgAt:S.cfgAt||0,scan:{seen:S.scan.seen,hide:S.scan.hide},scanRes:liveRes(),emp:em&&Array.isArray(em.list)?{at:em.at||0,list:[...em.list].sort((a,b)=>a.id<b.id?-1:1)}:null}}
-function applyImport(p,quiet){const L=p&&p.items;if(!Array.isArray(L))throw 0;
+function buildExport(){const em=S.scan.emp;return{app:'radar-ibode',v:2,at:new Date().toISOString(),items:S.items,seen:S.seen,del:S.del,mail:S.mail,maxBcc:S.maxBcc||15,cfgAt:S.cfgAt||0,mails:S.mails||{},scan:{seen:S.scan.seen,hide:S.scan.hide},scanRes:liveRes(),emp:em&&Array.isArray(em.list)?{at:em.at||0,list:[...em.list].sort((a,b)=>a.id<b.id?-1:1)}:null}}
+function applyImport(p,quiet){const L=p&&p.items;if(!Array.isArray(L))throw 0;if(p.mails)S.mails={...p.mails,...(S.mails||{})};
 const u=(a,b)=>[...new Set([...(a||[]),...(b||[])])];let adopt=false,cfg=false,empNew=false;
 mut(()=>{
 const dl=p.del||{};Object.keys(dl).forEach(k=>{if(!(S.del[k]>=dl[k]))S.del[k]=dl[k]});
@@ -642,12 +644,23 @@ function pisteDe(x){const d=S.items.find(i=>i.id==='lba-'+x.id);if(d)return d;co
 const rg=i=>ST.findIndex(v=>v[0]===i.st);return S.items.filter(i=>String(i.n||'').split(/ [·–] /).some(p=>{const q=orgK(p);return q&&!GEN.test(q)&&(q===k||inc(q,k)||inc(k,q))})).sort((a,b)=>rg(b)-rg(a))[0]||null}
 const quand=d=>new Date(d).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'});
 function robot(f){[...(f.jobs||[]),...(f.recruiters||[])].forEach(x=>{if(x&&!x.pinned)x.robot=true});if(f.scanned_at)$('#robotInfo').textContent='🤖 Dernier scan automatique : '+quand(f.scanned_at)}
-const scCard=x=>{if(!x.email&&!ALLM)return'';const p=pisteDe(x);if(p&&FAIT.includes(p.st)&&!TOUT)return'';const nw=!sc().seen.includes(x.id);
+/* Recherche ou actualisation à la demande de l’adresse d’une piste ou d’une offre */
+async function trouverContact(o,actuel,btn){btn.disabled=true;btn.textContent='🔍 Recherche…';let m='',err='';
+try{if(!sc().gkey)err='Clé Groq non renseignée sur cet appareil.';else m=await findMail(o)}catch(e){err='Recherche impossible : '+e.message}
+if((S.bad||[]).includes(m))m='';
+if(m&&m===actuel){flash('Adresse confirmée : '+m);m=''}
+else if(m){if(!confirm('Adresse trouvée : '+m+(actuel?'\nElle remplacera '+actuel:'')+'\nÀ vérifier avant tout envoi. L’enregistrer ?'))m=''}
+else m=okMail(prompt((err||'Aucune adresse publiée trouvée.')+'\nColle ici l’adresse trouvée, ou annule :'));
+draw();drawScan();drawEmp();return m}
+async function contactPiste(it,btn){const old=okMail(it.c),m=await trouverContact({company:String(it.n).split(' · ').pop(),city:it.v},old,btn),p=S.items.find(x=>x.id===it.id);
+if(!m||m===old||!p)return;mut(()=>{const t=String(p.c||''),cur=t.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/);p.c=cur?t.replace(cur[0],m):t?t+', '+m:m;p.m=Date.now()})}
+async function contactOffre(x,btn){const old=okMail(x.email),m=await trouverContact(x,old,btn);if(!m||m===old)return;x.email=m;(S.mails||(S.mails={}))[x.id]=m;save();drawScan();drawEmp()}
+const scCard=x=>{if(S.mails&&S.mails[x.id])x.email=S.mails[x.id];if(!x.email&&!ALLM)return'';const p=pisteDe(x);if(p&&FAIT.includes(p.st)&&!TOUT)return'';const nw=!sc().seen.includes(x.id);
 return `<article class="card sc" data-sid="${esc(x.id)}"><div class="top"><h3>${esc(x.title)}</h3>${nw?'<span class="tag new">Nouveau</span>':''}</div>
 <p class="meta">${esc([x.company,x.city].filter(Boolean).join(' · '))}</p>
 <p class="meta">${x.published?'Publiée le '+esc(x.published)+' · ':''}${x.start?'Début '+esc(x.start)+' · ':''}${esc(x.source)}${x.robot?' · 🤖 Robot':x.manual?' · ✋ Scan manuel':''}</p>${p?`<p class="meta"><b>📌 Dans le suivi : ${esc((ST.find(v=>v[0]===p.st)||[0,p.st])[1])}</b></p>`:''}
-<div class="links">${okUrl(x.url)?`<a href="${esc(x.url)}" target="_blank" rel="noopener">Voir l’annonce</a>`:''}</div>
-${x.email?`<p class="meta">✉️ ${esc(x.email)} (à vérifier)</p>`:'<p class="meta">⚠ sans adresse e-mail</p>'}<div class="act">${x.kind==='emploi'?'<button type="button" data-apply>✉️ Candidater</button>':''}<button type="button" data-add>Ajouter au suivi</button><button type="button" data-hide>Masquer</button></div></article>`};
+<div class="links">${okUrl(x.url)?`<a href="${esc(x.url)}" target="_blank" rel="noopener">Voir l’annonce</a>`:''}<a href="${G('"'+(x.company||x.title)+'" '+(x.city||'')+' recrutement e-mail')}" target="_blank" rel="noopener">Chercher le contact sur le web</a></div>
+${x.email?`<p class="meta">✉️ ${esc(x.email)} (à vérifier)</p>`:'<p class="meta">⚠ sans adresse e-mail</p>'}<div class="act">${x.kind==='emploi'?'<button type="button" data-apply>✉️ Candidater</button>':''}<button type="button" data-find>${x.email?'🔄 Actualiser le contact':'🔍 Rechercher le contact'}</button><button type="button" data-add>Ajouter au suivi</button><button type="button" data-hide>Masquer</button></div></article>`};
 function drawScan(){if(!D)return;
 const vis=a=>(a||[]).filter(x=>!sc().hide.includes(x.id));
 const J=vis(D.jobs),R=vis(D.recruiters),nj=J.filter(x=>!sc().seen.includes(x.id)).length;
@@ -793,6 +806,7 @@ $('#gSync').checked=sc().gsync!==0;$('#gSync').onchange=e=>{sc().gsync=e.target.
 $('#scanSeen').onclick=()=>{if(!D)return;[...(D.jobs||[]),...(D.recruiters||[])].forEach(x=>{if(!sc().seen.includes(x.id))sc().seen.push(x.id)});save();drawScan()};
 document.addEventListener('click',async e=>{const c=e.target.closest('[data-sid]');if(!c)return;
 const id=c.dataset.sid,x=[...((D&&D.jobs)||[]),...((D&&D.recruiters)||[]),...((sc().emp&&sc().emp.list)||[])].find(y=>y.id===id);if(!x)return;
+if(e.target.matches('[data-find]'))return contactOffre(x,e.target);
 if(e.target.matches('[data-apply]'))return applyJob(x);
 if(e.target.matches('[data-hide]')){sc().hide.push(id);save();drawScan();drawEmp()}
 if(e.target.matches('[data-add]')){const m=await needMail(x);if(!m)return;x.email=m}
@@ -957,7 +971,7 @@ if(!it){it={id,n:x.title?x.title+(x.company?' · '+x.company:''):'Candidature sp
 if(em&&!String(it.c).includes(em))it.c=[it.c,em].filter(Boolean).join(' ');
 Object.assign(it,{t:'emploi',p:x.title||'',st:'env',sd:today(),d:today(),rl:0,m:Date.now()})});
 $('#empInfo').textContent='Candidature ajoutée au suivi : relance prévue à J+10.'}
-function applyJob(x){const m=mailFor(true,0,x.title);openMail([],m.subj,m.body,{job:x},'emp','')}
+function applyJob(x){const m=mailFor(true,0,x.title);openMail([],m.subj,m.body,{job:x},'emp',x.email||'')}
 function fillE(){const x=jobTpl();$('#eSub').value=x.subj;$('#eBody').value=x.body}
 $('#eSave').onclick=()=>{S.mail.emp={s:$('#eSub').value.trim(),b:$('#eBody').value};S.cfgAt=Date.now();save();draw();$('#empInfo').textContent='Modèle de mail emploi enregistré.'};
 $('#eReset').onclick=()=>{if(!confirm('Rétablir le modèle d’origine ?'))return;delete S.mail.emp;S.cfgAt=Date.now();save();fillE();draw()};
@@ -1044,6 +1058,37 @@ else for(let k=0;k<Math.min(8,M.length);k++){const it=M[k];out.textContent='Rech
 const reste=S.items.filter(i=>!okMail(i.c));
 out.innerHTML='<p>'+retirees.length+' adresse(s) invalide(s) retirée(s), '+trouvees+' trouvée(s), '+reste.length+' piste(s) sans e-mail'+(inconnues?', '+inconnues+' non contrôlée(s)':'')+(err?' ⚠ '+esc(err):'')+'.</p>'+retirees.map(r=>'<p>✗ '+esc(r)+'</p>').join('')+reste.map(i=>'<p>• '+esc(i.n)+'</p>').join('')}
 finally{SCANBUSY=false;e.target.disabled=false}};
+})();
+</script>
+<script>
+(()=>{const F={e2:'secretariat.ibode@chu-tours.fr',p2:'rh@rennes.unicancer.fr (annonce 2019, à confirmer)',p9:'recrutement@gh-re.fr',a6:'contactemeraude@vivalto-sante.com (contact général)',a7:'offre-emploi@ch-bretagne-atlantique.fr (à confirmer)'},M={a1:'p1',a2:'p1',a3:'p6',a4:'p4',a5:'p5'};
+const bad=v=>(S.bad||[]).includes(okMail(v));
+mut(()=>S.items.forEach(i=>{let v=F[i.id];if(!v&&M[i.id]){const e=okMail((S.items.find(o=>o.id===M[i.id])||{}).c);if(e)v=e+' (adresse de l’établissement)'}
+if(!v||bad(v)||(i.c||'').includes(okMail(v))||(i.note||'').includes(okMail(v)))return;
+if(i.id!=='p9'&&okMail(i.c))return;i.c=(i.c?i.c+' · ':'')+v;i.m=Date.now()}))})();
+</script>
+<script>
+(()=>{
+$('#chkOut').insertAdjacentHTML('afterend','<div id="ctBox"><h3>🔎 Recherche de contacts</h3><div class="bar"><input id="ctQ" type="search" placeholder="Établissement, école ou ville"><button id="ctGo" type="button">Rechercher des contacts</button></div><p id="ctInfo" class="meta"></p><div id="ctOut" class="grid"></div></div>');
+let R=[],cible=null,occupe=false;
+const info=t=>$('#ctInfo').textContent=t;
+async function chercher(q,id){
+if(occupe||SCANBUSY)return flash('Une recherche est déjà en cours.');
+if(!sc().gkey)return flash('Renseigne d’abord la clé Groq.');
+occupe=SCANBUSY=true;cible=id;$('#ctGo').disabled=true;$('#ctOut').innerHTML='';info('Recherche des contacts de « '+q+' »…');$('#ctBox').scrollIntoView({behavior:'smooth'});
+try{const a=await groqQ('Cherche sur le web les contacts de recrutement publiés (RH, direction des soins, cadre de bloc, secrétariat d’école IBODE) pour : '+q+'. N’invente et ne déduis aucune adresse ni aucun nom. Réponds uniquement par un tableau JSON [{"structure":"…","nom":"personne ou service","fonction":"…","email":"…","tel":"…","url":"page https où figure l’adresse"}], ou [] si rien n’est publié.',true);
+const vus=new Set();R=[];for(const o of a){const m=okMail(o&&o.email);if(!m||vus.has(m)||(S.bad||[]).includes(m))continue;vus.add(m);R.push({n:String(o.structure||q),p:[o.nom,o.fonction].filter(Boolean).join(', '),m,t:String(o.tel||''),u:okUrl(String(o.url||''))})}
+$('#ctOut').innerHTML=R.map((c,i)=>`<article class="card"><h3>${esc(c.n)}</h3><p class="meta">${esc(c.p)}</p><p><a href="mailto:${esc(c.m)}">${esc(c.m)}</a> ${esc(c.t)}</p><div class="act">${c.u?`<a href="${esc(c.u)}" target="_blank" rel="noopener">Source à vérifier</a>`:'<span class="meta">sans source</span>'}<button type="button" data-ct="${i}">${cible?'Mettre sur la fiche':'Ajouter au suivi'}</button></div></article>`).join('');
+info(R.length?R.length+' contact(s) avec e-mail. Vérifie la source avant envoi.':'Aucun contact publié trouvé.')}
+catch(e){info('⚠ Recherche impossible : '+e.message)}
+finally{occupe=SCANBUSY=false;$('#ctGo').disabled=false}}
+const lancer=()=>{const q=$('#ctQ').value.trim();q?chercher(q,null):flash('Saisis un établissement ou une ville.')};
+$('#ctGo').onclick=lancer;$('#ctQ').onkeydown=e=>{if(e.key==='Enter')lancer()};
+$('#ctOut').onclick=e=>{const c=R[e.target.dataset.ct];if(!c)return;const fiche=[c.p,c.m,c.t].filter(Boolean).join(' · ');
+mut(()=>{const it=cible&&S.items.find(i=>i.id===cible);if(it){it.c=it.c?it.c+' · '+fiche:fiche;it.m=Date.now()}else S.items.push({id:'c'+Date.now(),t:'prive',n:c.n,v:'',u:c.u,st:'rep',d:'',c:fiche,note:'Contact trouvé par recherche',m:Date.now()})});e.target.disabled=true;flash('Contact enregistré.')};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-find]');if(!b)return;const it=S.items.find(i=>i.id===b.dataset.find);if(it)chercher(it.n+' '+(it.v||''),it.id)});
+const boutons=()=>document.querySelectorAll('.card[data-id] [data-del]').forEach(d=>{const card=d.closest('.card');if(!card.querySelector('[data-find]'))d.insertAdjacentHTML('beforebegin',`<button type="button" data-find="${esc(card.dataset.id)}">🔎 Rechercher le contact</button> `)});
+new MutationObserver(boutons).observe(document.body,{childList:true,subtree:true});boutons();
 })();
 </script>
 </body>
