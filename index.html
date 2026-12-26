@@ -700,10 +700,16 @@ const GM_DEF='openai/gpt-oss-20b',GM_ALT='openai/gpt-oss-120b',LIGHT=' Une seule
 const GMODEL=()=>GM_DEF;
 let GQI=0,GQN=QG.length,GQT='#scanInfo';
 const attente=async(sec,txt)=>{const fin=Date.now()+sec*1000;for(;;){const r=Math.ceil((fin-Date.now())/1000);if(r<=0)break;$(GQT).textContent=txt+' nouvel essai dans '+r+' s';await new Promise(z=>setTimeout(z,Math.min(1000,fin-Date.now()+20)))}};
-async function groqQ(q,raw){const key=sc().gkey;let model=GMODEL(),light=false,w=0,n413=0;
+let GBLOC=0;const quotaMsg=()=>'Groq : quota atteint (429), réessaie après '+new Date(GBLOC).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+const duTour=(l,k)=>{let t=0;try{t=+localStorage.getItem(k)||0;localStorage.setItem(k,t+1)}catch(e){}return[l[(2*t)%l.length],l[(2*t+1)%l.length]]};
+async function groqQ(q,raw){if(Date.now()<GBLOC)throw new Error(quotaMsg());const key=sc().gkey;let model=GMODEL(),light=false,w=0,n413=0;
 for(let t=0;t<6;t++){const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,temperature:.3,max_completion_tokens:light?1400:2048,reasoning_effort:'low',tool_choice:'required',tools:[{type:'browser_search'}],messages:[{role:'user',content:(raw?q:PG(q))+(light?LIGHT:'')}]})});
 if(r.status===413){if(++n413<3){light=true;if(n413===2)model=GM_ALT;await new Promise(z=>setTimeout(z,1200));continue}throw new Error('Groq : requête trop volumineuse (413)')}
-if(r.status===429||r.status>=500){if(++w<=5){let d=+r.headers.get('retry-after')||0;if(!d){try{const mm=String(((await r.json()).error||{}).message||'').match(/try again in (?:(\d+)m)?\s*([\d.]+)s/i);if(mm)d=Math.ceil((+(mm[1]||0))*60+ +mm[2])+1}catch{}}await attente(Math.min(90,d||12*w),'Recherche '+GQI+'/'+GQN+' · Groq demande d’attendre (limite atteinte) · essai '+(w+1)+'/6 :');continue}throw new Error('Groq : quota atteint (429)')}
+if(r.status===429||r.status>=500){let d=+r.headers.get('retry-after')||0,msg='';try{msg=String(((await r.json()).error||{}).message||'')}catch{}
+if(!d){const mm=msg.match(/try again in\s*(?:(\d+)h)?\s*(?:(\d+)m(?!s))?\s*(?:([\d.]+)s)?/i);if(mm)d=Math.ceil(3600*(+mm[1]||0)+60*(+mm[2]||0)+(+mm[3]||0))}
+if(r.status===429&&(d>90||/per day|\((TPD|RPD)\)/i.test(msg))){GBLOC=Date.now()+(d||3600)*1000;throw new Error(quotaMsg())}
+if(++w<=4){await attente(Math.min(90,d||15*w),'Recherche Groq · limite atteinte, pause · essai '+(w+1)+'/5 :');continue}
+throw new Error(r.status===429?'Groq : quota atteint (429), réessaie dans quelques minutes':'Groq indisponible ('+r.status+')')}
 if(!r.ok){let det='';try{det=String(((await r.json()).error||{}).message||'').slice(0,170)}catch{}throw new Error('Groq HTTP '+r.status+' · modèle « '+model+' »'+(det?' : '+det:'')+(r.status===401?' (clé refusée)':r.status===404||r.status===400?' (modèle refusé par Groq : l’appli doit être mise à jour)':''))}
 const txt=String(gp(await r.json(),'choices.0.message.content')||'').replace(/```json/gi,'').replace(/```/g,'');const m=txt.match(/\[[\s\S]*\]/);if(!m)return[];try{const a=JSON.parse(m[0]);return Array.isArray(a)?a:[]}catch{return[]}}
 throw new Error('Groq : quota atteint (429)')}
@@ -711,21 +717,22 @@ const okMail=v=>(String(v||'').match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)||[''])[0].t
 let ALLM=true;
 async function findMail(x){if(!sc().gkey)return'';const a=await groqQ('Cherche sur le web l’adresse e-mail officielle de recrutement (RH, direction des soins) de : '+(x.company||x.n||x.title)+' '+(x.city||x.v||'')+'. N’invente et ne déduis aucune adresse. Réponds uniquement par [{"email":"…","url":"page où elle figure"}] ou [].',true);return okMail((a.find(y=>okMail(y.email))||{}).email)}
 let MAILERR='';
-async function fillMails(list,info){MAILERR='';const L=list.filter(x=>!x.email&&!x.tried).slice(0,8);let n=0;for(let i=0;i<L.length;i++){$(info).textContent='Recherche des adresses e-mail '+(i+1)+'/'+L.length+'…';try{L[i].email=await findMail(L[i]);L[i].tried=1;if(L[i].email)n++}catch(e){MAILERR=e.message;break}}return n}
-async function mailSuivi(info){MAILERR='';if(!sc().gkey)return'Renseigne d’abord la clé Groq.';const L=S.items.filter(i=>!okMail(i.c)).sort((a,b)=>(a.essai||0)-(b.essai||0)).slice(0,8);let n=0;for(let k=0;k<L.length;k++){$(info).textContent='Adresses des pistes suivies '+(k+1)+'/'+L.length+'…';try{const m=await findMail(L[k]);mut(()=>{L[k].essai=Date.now();if(m){L[k].c=(L[k].c?L[k].c+' · ':'')+m;L[k].m=Date.now();n++}})}catch(e){MAILERR=e.message;break}}const r=S.items.filter(i=>!okMail(i.c)).length;return'Pistes suivies : '+n+' adresse(s) ajoutée(s), '+r+' encore sans e-mail'+(MAILERR?' ⚠ recherche interrompue : '+MAILERR:'')+'.'}
-async function needMail(x){let m=okMail(x.email)||okMail(x.c);if(m)return m;flash('Recherche de l’adresse e-mail…');m=await findMail(x).catch(()=>'');if(!m)m=okMail(prompt('Aucune adresse publiée trouvée. Saisis l’e-mail de recrutement (obligatoire) :'));if(!m)flash('Piste non ajoutée : adresse e-mail obligatoire.');return m}
+async function fillMails(list,info){MAILERR='';const L=list.filter(x=>!x.email&&!x.tried).slice(0,2);let n=0;for(let i=0;i<L.length;i++){$(info).textContent='Recherche des adresses e-mail '+(i+1)+'/'+L.length+'…';try{L[i].email=await findMail(L[i]);L[i].tried=1;if(L[i].email)n++}catch(e){MAILERR=e.message;break}}return n}
+async function mailSuivi(info){MAILERR='';if(!sc().gkey)return'Renseigne d’abord la clé Groq.';const L=S.items.filter(i=>!okMail(i.c)).sort((a,b)=>(a.essai||0)-(b.essai||0)).slice(0,3);let n=0;for(let k=0;k<L.length;k++){$(info).textContent='Adresses des pistes suivies '+(k+1)+'/'+L.length+'…';try{const m=await findMail(L[k]);mut(()=>{L[k].essai=Date.now();if(m){L[k].c=(L[k].c?L[k].c+' · ':'')+m;L[k].m=Date.now();n++}})}catch(e){MAILERR=e.message;break}}const r=S.items.filter(i=>!okMail(i.c)).length;return'Pistes suivies : '+n+' adresse(s) ajoutée(s), '+r+' encore sans e-mail'+(MAILERR?' ⚠ recherche interrompue : '+MAILERR:'')+'.'}
+async function needMail(x){let m=okMail(x.email)||okMail(x.c);if(m)return m;flash('Recherche de l’adresse e-mail…');let err='';m=await findMail(x).catch(e=>{err=e.message;return''});if(!m)m=okMail(prompt((err?err+'.':'Aucune adresse publiée trouvée.')+' Saisis l’e-mail de recrutement (obligatoire) :'));if(!m)flash('Piste non ajoutée : adresse e-mail obligatoire.');return m}
 const pertinent=x=>{const s=[x.title,x.company,x.url].join(' ');return /ibode|bloc op/i.test(s)&&/apprenti|alternan|cfa|ecole|école|institut|formation/i.test(s)};
 async function scanGroq(){const out=[],errs=[],per=[],rej=[];let ok=0,stop=false,nohttps=0;
-for(let i=0;i<QG.length&&!stop;i++){GQI=i+1;$('#scanInfo').textContent='Recherche web (Groq) '+(i+1)+'/'+QG.length+'…';
-try{const a=await groqQ(QG[i]);out.push(...a);per.push(a.length);ok++}catch(e){per.push('✗');const m=NETERR(e.message)?'Groq : appel bloqué par le navigateur, ou réseau coupé':e.message;errs.push(m);if(/HTTP (400|401|403|404)|quota atteint|bloqué/.test(m))stop=true}}
-if(ok>0&&ok<QG.length)errs.push('Recherche web : '+ok+'/'+QG.length+' requêtes abouties');
+const QT=duTour(QG,'tourQG');GQN=QT.length;
+for(let i=0;i<QT.length&&!stop;i++){GQI=i+1;$('#scanInfo').textContent='Recherche web (Groq) '+(i+1)+'/'+QT.length+'…';
+try{const a=await groqQ(QT[i]);out.push(...a);per.push(a.length);ok++}catch(e){per.push('✗');const m=NETERR(e.message)?'Groq : appel bloqué par le navigateur, ou réseau coupé':e.message;errs.push(m);if(/HTTP (400|401|403|404)|quota atteint|bloqué/.test(m))stop=true}}
+if(ok>0&&ok<QT.length)errs.push('Recherche web : '+ok+'/'+QT.length+' requêtes abouties');
 const vus=new Set(),jobs=[];
 for(const x of out){const u=String(x&&x.url||''),url=/^https:\/\//i.test(u)?u:'';if(!url||!x.title){nohttps++;continue}
 const e={id:'gq-'+hsh(url),kind:'offre',title:String(x.title).slice(0,160),email:okMail(x.email),company:String(x.company||'').slice(0,120),city:String(x.city||'').slice(0,80),url,published:/^\d{4}-\d{2}-\d{2}$/.test(x.published||'')?x.published:'',start:'',source:String(x.source||'Recherche web').slice(0,80)};
 const k=normK(e.title+' '+e.company);if(vus.has(e.id)||vus.has(k))continue;
 if(!pertinent(e)){rej.push(e.title);continue}
 vus.add(e.id);vus.add(k);jobs.push(e)}
-return{jobs,errs:[...new Set(errs)],stat:{ok,total:QG.length,per,raw:out.length,nohttps,rej}}}
+return{jobs,errs:[...new Set(errs)],stat:{ok,total:QT.length,per,raw:out.length,nohttps,rej}}}
 const mergeD=parts=>{const jobs=[],rec=[],sj=new Set(),sr=new Set();
 parts.forEach(p=>{(p.jobs||[]).forEach(x=>{const k=normK(x.title+' '+x.company);if(sj.has(x.id)||sj.has(k))return;sj.add(x.id);sj.add(k);jobs.push(x)});(p.recruiters||[]).forEach(x=>{if(sr.has(x.id))return;sr.add(x.id);rec.push(x)})});return{jobs,recruiters:rec}};
 const done=live=>{if(live)sc().last=Date.now();sc().cache=D;save();drawScan()};
@@ -752,8 +759,7 @@ if(old&&old.by)parts.push({jobs:(old.jobs||[]).filter(x=>(x.found||t0)>=cut),rec
 const mg=mergeD(parts);mg.jobs.forEach(x=>{x.found=x.found||fm.get(x.id)||t0});
 await fillMails(mg.jobs,'#scanInfo');
 D={scanned_at:by.length?new Date().toISOString():(base&&base.scanned_at)||new Date().toISOString(),by:by.length?'cette appli ('+by.join(' + ')+')':(base&&base.by)||'',zone:zoneOf(),jobs:mg.jobs,recruiters:mg.recruiters,errors:[...errs,...((base&&base.errors)||[])],diag:[...diag,'Total affiché : '+mg.jobs.length+' offre(s), '+mg.recruiters.length+' recruteur(s).'],embedded:!by.length&&!!(base&&base.embedded)};
-done(by.length>0);
-if(force===true&&sc().gkey)flash(await mailSuivi('#scanInfo'))}
+done(by.length>0);}
 const QE=[
 'offres d’emploi aide-soignant ou faisant fonction d’aide-soignant pour étudiant infirmier à Rennes (CHU de Rennes, cliniques, EHPAD)',
 'contrat d’allocation d’études ou offres réservées aux étudiants infirmiers de 3e année à Rennes et en Ille-et-Vilaine (CHU de Rennes, centres hospitaliers)',
@@ -775,8 +781,9 @@ if(!sc().gkey){$('#empInfo').textContent='Renseigne d’abord la clé Groq (ongl
 if(SCANBUSY){flash('Un scan est déjà en cours : attends la fin.');return}
 SCANBUSY=true;GQT='#empInfo';GQN=QE.length;const bt=['#empGo','#scanSave','#scanNow','#scanZone'].map(x=>$(x));bt.forEach(b=>{b.disabled=true});
 const out=[],errs=[];let ok=0,stop=false;
-try{for(let i=0;i<QE.length&&!stop;i++){GQI=i+1;$('#empInfo').textContent='Recherche emploi (Groq) '+(i+1)+'/'+QE.length+'…';
-try{out.push(...await groqQ(QE[(i+new Date().getDate()*3)%QE.length]));ok++}catch(e){const m=NETERR(e.message)?'appel bloqué par le navigateur, ou réseau coupé':e.message;errs.push(m);if(/HTTP (400|401|403|404)|quota atteint|bloqué/.test(m))stop=true}}
+const QU=duTour(QE,'tourQE');GQN=QU.length;
+try{for(let i=0;i<QU.length&&!stop;i++){GQI=i+1;$('#empInfo').textContent='Recherche emploi (Groq) '+(i+1)+'/'+QU.length+'…';
+try{out.push(...await groqQ(QU[i]));ok++}catch(e){const m=NETERR(e.message)?'appel bloqué par le navigateur, ou réseau coupé':e.message;errs.push(m);if(/HTTP (400|401|403|404)|quota atteint|bloqué/.test(m))stop=true}}
 const t0=today(),old=((sc().emp&&sc().emp.list)||[]).filter(x=>(x.found||t0)>=addD(t0,-45)),oldIds=new Set(old.map(x=>x.id)),seen=new Set(),list=[];let rej=0,nw=0;
 const add=x=>{const k=normK(x.title+' '+x.company);if(seen.has(x.id)||seen.has(k))return false;seen.add(x.id);seen.add(k);list.push(x);return true};
 for(const x of out){const u=String(x&&x.url||''),url=/^https:\/\//i.test(u)?u:'';if(!url||!x.title)continue;
@@ -786,8 +793,8 @@ old.forEach(add);
 await fillMails(list,'#empInfo');
 if(ok>0||list.length){sc().emp={at:Date.now(),list};save()}
 drawEmp();
-const avecMail=list.filter(x=>x.email).length,errMail=MAILERR,suivi=await mailSuivi('#empInfo');
-$('#empInfo').textContent=avecMail+'/'+list.length+' offre(s) avec e-mail'+(errMail?' ⚠ '+errMail:'')+' · '+suivi+' '+(ok?ok+'/'+QE.length+' recherches abouties · ':'')+nw+' nouvelle(s) offre(s) retenue(s)'+(rej?', '+rej+' écartée(s) (hors Rennes ou hors sujet)':'')+(errs.length?' ⚠ '+[...new Set(errs)].join(' · '):'')+'.'}
+const avecMail=list.filter(x=>x.email).length,errMail=MAILERR;
+$('#empInfo').textContent=avecMail+'/'+list.length+' offre(s) avec e-mail'+(errMail?' ⚠ '+errMail:'')+' · '+(ok?ok+'/'+QU.length+' recherches abouties · ':'')+nw+' nouvelle(s) offre(s) retenue(s)'+(rej?', '+rej+' écartée(s) (hors Rennes ou hors sujet)':'')+(errs.length?' ⚠ '+[...new Set(errs)].join(' · '):'')+'.'}
 finally{SCANBUSY=false;GQT='#scanInfo';GQN=QG.length;bt.forEach(b=>{b.disabled=false})}}
 async function empLoad(){try{let f=null,g=null;try{f=await scanFile('emplois.json')}catch(e){}try{g=JSON.parse(document.getElementById('emploisEmbed').textContent)}catch(e){}const jobs=[].concat((f&&f.jobs)||[],(g&&g.jobs)||[]).map(x=>x&&!x.pinned?{...x,robot:true}:x);$('#empRobot').textContent=f&&f.scanned_at?'🤖 Dernier scan automatique : '+quand(f.scanned_at):'🤖 Aucun résultat du scan automatique pour l’instant.';if(!jobs.length)return;const at=Date.parse((f&&f.scanned_at)||(g&&g.scanned_at))||Date.now(),t0=today(),e=sc().emp||(sc().emp={at:0,list:[]}),hid=sc().hide||[];e.list=(e.list||[]).filter(x=>(x.found||t0)>=addD(t0,-45));const have=new Set(e.list.flatMap(x=>[x.id,normK(x.title+' '+x.company)]));(e.list||[]).forEach(y=>{if(jobs.some(j=>j&&j.id===y.id&&j.robot))y.robot=true});let n=0;jobs.forEach(x=>{const k=x&&normK(x.title+' '+x.company);if(!x||!x.id||have.has(x.id)||have.has(k)||hid.includes(x.id))return;e.list.push(x);have.add(x.id);have.add(k);n++});if(n){e.at=at;save()}drawEmp()}catch(e){}}
 $('#empGo').onclick=scanEmp;
@@ -1054,7 +1061,7 @@ try{const L=[...S.items];for(let k=0;k<L.length;k++){const it=L[k];out.textConte
 for(const m of (String(it.c||'').match(RE)||[])){const a=m.toLowerCase().replace(/\.+$/,'');const ok=bad().includes(a)?false:await domaineOk(a.split('@')[1]);if(ok===null)inconnues++;else if(!ok){mut(()=>{it.c=it.c.replace(m,'').trim();it.note=(it.note?it.note+'\n':'')+'Adresse invalide retirée : '+a;it.m=Date.now()});retirees.push(it.n+' : '+a)}}}
 const M=S.items.filter(i=>!okMail(i.c)).sort((a,b)=>(a.essai||0)-(b.essai||0));
 if(!sc().gkey)err='clé Groq manquante, aucune recherche';
-else for(let k=0;k<Math.min(8,M.length);k++){const it=M[k];out.textContent='Recherche des adresses '+(k+1)+'/'+Math.min(8,M.length)+'…';try{const m=await findMail(it);const ok=m&&!bad().includes(m)&&await domaineOk(m.split('@')[1])!==false;mut(()=>{it.essai=Date.now();if(ok){it.c=(it.c?it.c+' · ':'')+m;it.m=Date.now();trouvees++}})}catch(x){err=x.message;break}}
+else for(let k=0;k<Math.min(3,M.length);k++){const it=M[k];out.textContent='Recherche des adresses '+(k+1)+'/'+Math.min(3,M.length)+'…';try{const m=await findMail(it);const ok=m&&!bad().includes(m)&&await domaineOk(m.split('@')[1])!==false;mut(()=>{it.essai=Date.now();if(ok){it.c=(it.c?it.c+' · ':'')+m;it.m=Date.now();trouvees++}})}catch(x){err=x.message;break}}
 const reste=S.items.filter(i=>!okMail(i.c));
 out.innerHTML='<p>'+retirees.length+' adresse(s) invalide(s) retirée(s), '+trouvees+' trouvée(s), '+reste.length+' piste(s) sans e-mail'+(inconnues?', '+inconnues+' non contrôlée(s)':'')+(err?' ⚠ '+esc(err):'')+'.</p>'+retirees.map(r=>'<p>✗ '+esc(r)+'</p>').join('')+reste.map(i=>'<p>• '+esc(i.n)+'</p>').join('')}
 finally{SCANBUSY=false;e.target.disabled=false}};
