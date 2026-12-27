@@ -7,6 +7,16 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 
+console.log(`Node ${process.version} · clé Groq : ${process.env.GROQ_API_KEY ? 'oui' : 'non'} · jeton LBA : ${process.env.LBA_TOKEN ? 'oui' : 'non'}`);
+const une = e => String((e && e.message) || e).replace(/\s+/g, ' ').slice(0, 300);
+// erreur interne du réseau de Node : aucun try/catch ne l'attrape, on la note et on continue
+process.on('uncaughtException', e => {
+  if (/undici/.test(String(e && e.stack))) { console.log('::warning::Erreur réseau interne ignorée : ' + une(e)); return; }
+  console.log('::error::' + une(e)); console.log(e && e.stack); process.exit(1);
+});
+const eveil = setInterval(() => {}, 1000); // garde le script en vie jusqu'à la fin des étapes
+const liste = a => (Array.isArray(a) ? a.filter(x => x && typeof x === 'object') : []);
+const liberer = r => r.body?.cancel().catch(() => {}); // une page non lue peut faire planter Node
 const FILE = 'offres.json';
 const LOC = { latitude: '48.1173', longitude: '-1.6778', radius: '60' }; // Rennes, pour les recruteurs
 const MODEL = (/^(groq\/)?compound/i.test(process.env.GROQ_MODEL || '') ? '' : process.env.GROQ_MODEL) || 'openai/gpt-oss-20b';
@@ -19,7 +29,8 @@ const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u030
 
 // --- lecture de l'existant : les entrées « pinned » (saisies à la main ou par Claude) sont conservées
 let prev = { jobs: [], recruiters: [] };
-try { prev = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { /* premier scan */ }
+try { prev = JSON.parse(fs.readFileSync(FILE, 'utf8')) || {}; } catch { /* premier scan */ }
+prev.jobs = liste(prev.jobs); prev.recruiters = liste(prev.recruiters);
 const pinned = a => (a || []).filter(x => x.pinned);
 
 // --- Source 1 : API La bonne alternance (officielle)
@@ -36,8 +47,9 @@ const nz = (x, kind) => ({
 async function lba(extra) {
   const q = new URLSearchParams({ romes: 'J1504', ...extra });
   const r = await fetch('https://api.apprentissage.beta.gouv.fr/api/job/v1/search?' + q, {
-    headers: { Authorization: 'Bearer ' + process.env.LBA_TOKEN, Accept: 'application/json' }
+    headers: { Authorization: 'Bearer ' + process.env.LBA_TOKEN, Accept: 'application/json' }, signal: AbortSignal.timeout(30000)
   });
+  if (!r.ok) liberer(r);
   if (!r.ok) throw new Error('LBA HTTP ' + r.status);
   return r.json();
 }
@@ -76,10 +88,11 @@ async function groq(q, brut) {
   if (epuise) throw new Error('Groq : quota atteint (429)');
   for (let essai = 1; essai <= 4; essai++) {
     const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
+      method: 'POST', signal: AbortSignal.timeout(90000),
       headers: { Authorization: 'Bearer ' + process.env.GROQ_API_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({ model: MODEL, temperature: 0.3, max_completion_tokens: 2048, reasoning_effort: 'low', tool_choice: 'required', tools: [{ type: 'browser_search' }], messages: [{ role: 'user', content: brut ? q : PROMPT(q) }] })
     });
+    if (r.status === 413 || r.status === 429 || r.status >= 500) await liberer(r);
     if (r.status === 413) { if (essai < 4) { await sleep(1500); continue; } throw new Error('Groq : requête trop volumineuse (413)'); }
     if (r.status === 429 || r.status >= 500) { await sleep(essai * 15000); continue; } // limite : on attend puis on relance
     if (!r.ok) { let det = ''; try { det = String(((await r.json()).error || {}).message || '').slice(0, 170); } catch { /* corps absent */ } throw new Error('Groq HTTP ' + r.status + ' (modèle « ' + MODEL + ' »)' + (det ? ' : ' + det : '')); }
@@ -95,6 +108,7 @@ const pertinent = x => /ibode|bloc op/i.test([x.title, x.company, x.url].join(' 
 async function joignable(u) { // une adresse qui renvoie 404 ou ne répond pas est écartée ; 403/429 (blocage des robots) est toléré
   try {
     const r = await fetch(u, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(10000), headers: { 'User-Agent': 'Mozilla/5.0 (radar-ibode)' } });
+    await liberer(r);
     return r.status < 400 || r.status === 403 || r.status === 429;
   } catch { return false; }
 }
@@ -181,7 +195,8 @@ const QE=[
 const pertEmp=x=>{const s=[x.title,x.company,x.url,x.city].join(' ');return /infirmi|\bide\b|aide.?soignant|\bffas\b|\bash\b|agent de service|auxiliaire|brancardier|allocation d.[ée]tudes|[ée]tudiant|vacat|soins|sant[ée]/i.test(s)&&!/m[ée]decin|cadre de sant[ée]|directeur|directrice|pharmacien|kin[ée]sith|psychologue|orthophon/i.test(s)&&(!x.city||/rennes|ille.et.vilaine|\(35\)|\b35\d{3}\b|cesson|saint.gr[ée]goire|chantepie|betton|bruz|vern.sur.seiche|le rheu|pac[ée]|mordelles|thorign[ée]|chartres.de.bretagne|saint.jacques/i.test(s))};
 const EF = 'emplois.json';
 let prevE = { jobs: [] };
-try { prevE = JSON.parse(fs.readFileSync(EF, 'utf8')); } catch { /* premier scan */ }
+try { prevE = JSON.parse(fs.readFileSync(EF, 'utf8')) || {}; } catch { /* premier scan */ }
+prevE.jobs = liste(prevE.jobs);
 const errsE = []; let okE = 0;
 async function emploiWeb() {
   if (!process.env.GROQ_API_KEY) return [];
@@ -204,11 +219,16 @@ async function emploiWeb() {
 }
 
 // --- Déroulé : adresses réservées, puis recherches, puis adresses restantes
+async function etape(nom, f, repli) {
+  console.log('▶ ' + nom);
+  try { return await f(); } catch (e) { console.log('::warning::' + nom + ' : ' + une(e)); console.log(e && e.stack); errors.push(nom + ' : ' + une(e)); return repli; }
+}
 const fiches = fichesSansMail();
-await chercher([...fiches, ...(prevE.jobs || []), ...(prev.jobs || [])], RESERVE);
-const lbaRes = fromLba();
+await etape('Adresses prioritaires', () => chercher([...fiches, ...prevE.jobs, ...prev.jobs], RESERVE));
+const lbaRes = etape('La bonne alternance', fromLba, { jobs: [], recruiters: [] });
+const offres = () => etape('Offres IBODE', fromGroq, []), emploi = () => etape('Emploi 3e année', emploiWeb, []);
 let g, newE; // un jour sur deux, l'emploi passe en premier : le quota ne prive pas toujours la même recherche
-if (JOUR % 2) { newE = await emploiWeb(); g = await fromGroq(); } else { g = await fromGroq(); newE = await emploiWeb(); }
+if (JOUR % 2) { newE = await emploi(); g = await offres(); } else { g = await offres(); newE = await emploi(); }
 const a = await lbaRes;
 
 const jobs = []; const seen = new Set();
@@ -223,10 +243,9 @@ const gardes = (prevE.jobs || []).filter(x => x.pinned || (x.found || t0) >= add
 const emplois = []; const vuE = new Set();
 for (const x of [...gardes, ...newE]) { const k = norm(x.title + ' ' + x.company); if (vuE.has(x.id) || vuE.has(k)) continue; vuE.add(x.id); vuE.add(k); emplois.push(x); }
 
-await reporter(jobs, prev.jobs);
-await reporter(recruiters, prev.recruiters);
-await reporter(emplois, prevE.jobs);
-await chercher([...fiches, ...emplois, ...jobs, ...recruiters]);
+await etape('Contrôle des adresses', async () => { await reporter(jobs, prev.jobs); await reporter(recruiters, prev.recruiters); await reporter(emplois, prevE.jobs); });
+await etape('Adresses restantes', () => chercher([...fiches, ...emplois, ...jobs, ...recruiters]));
+console.log('▶ Écriture des fichiers');
 
 const contacts = { ...(prev.contacts || {}) };
 for (const f of fiches) if (f.email || f.essai) contacts[f.id] = { email: f.email || '', url: f.emailUrl || f.url || '', essai: f.essai };
@@ -263,3 +282,5 @@ else {
 console.log(`emplois 3e année: ${emplois.length} (nouveaux : ${newE.length}) · erreurs: ${errsE.length}`);
 errsE.forEach(e => console.log(' !', e));
 console.log(`fiches préenregistrées sans e-mail : ${fiches.length} (${fiches.filter(f => f.email).length} trouvée(s))`);
+clearInterval(eveil);
+console.log('✔ Scan terminé');
