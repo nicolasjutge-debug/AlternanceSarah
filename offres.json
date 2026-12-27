@@ -37,7 +37,8 @@
    "url": "https://pfps-churennes.bzh/formation/formation-initiale/ibode/",
    "published": "",
    "start": "",
-   "source": "pfps-churennes.bzh"
+   "source": "pfps-churennes.bzh",
+   "found": "2026-12-27"
   }
  ],
  "recruiters": [
@@ -115,7 +116,15 @@
   }
  ],
  "errors": [
-  "Groq : quota atteint (429) après 4 essais",
-  "Recherche web : 3/6 requêtes abouties"
- ]
+  "Recherche d’adresses : Groq : quota atteint (429) après 4 essais",
+  "Groq : quota atteint (429)",
+  "Recherche web : 0/2 requêtes abouties"
+ ],
+ "contacts": {
+  "p3": {
+   "email": "",
+   "url": "",
+   "essai": "2026-12-27"
+  }
+ }
 }
