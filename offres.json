@@ -116,8 +116,7 @@
   }
  ],
  "errors": [
-  "Recherche d’adresses : Groq : quota atteint (429) après 4 essais",
-  "Groq : quota atteint (429)",
+  "Groq : quota atteint (429) après 4 essais",
   "Recherche web : 0/2 requêtes abouties"
  ],
  "contacts": {
@@ -125,6 +124,16 @@
    "email": "",
    "url": "",
    "essai": "2026-12-27"
+  },
+  "sg-brest-ecole": {
+   "email": "",
+   "url": "",
+   "essai": "2026-12-28"
+  },
+  "sg-brest-chru": {
+   "email": "",
+   "url": "",
+   "essai": "2026-12-28"
   }
  }
 }
