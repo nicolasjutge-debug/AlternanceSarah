@@ -658,7 +658,13 @@ draw();drawScan();drawEmp();return m}
 async function contactPiste(it,btn){const old=okMail(it.c),m=await trouverContact({company:String(it.n).split(' · ').pop(),city:it.v},old,btn),p=S.items.find(x=>x.id===it.id);
 if(!m||m===old||!p)return;mut(()=>{const t=String(p.c||''),cur=t.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/);p.c=cur?t.replace(cur[0],m):t?t+', '+m:m;p.m=Date.now()})}
 async function contactOffre(x,btn){const old=okMail(x.email),m=await trouverContact(x,old,btn);if(!m||m===old)return;x.email=m;(S.mails||(S.mails={}))[x.id]=m;save();drawScan();drawEmp()}
-const scCard=x=>{if(S.mails&&S.mails[x.id])x.email=S.mails[x.id];if(!x.email&&!ALLM)return'';const p=pisteDe(x);if(p&&FAIT.includes(p.st)&&!TOUT)return'';const nw=!sc().seen.includes(x.id);
+/* « Nouveau » expire : 7 jours après la première apparition ; jamais pour une annonce publiée depuis plus de 14 jours (pistes comprises) */
+function jourAvant(n){const d=new Date();d.setDate(d.getDate()-n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function estNeuf(x){if(sc().seen.includes(x.id)||["cl-ghrmsa-apprenti-ibode", "cl-hfb-4399621", "cl-cfa-univ-rennes", "cl-pfps-rennes", "cl-chba-vannes", "cl-tours-eibode", "cl-caen-ibode", "cl-montpellier-cfa"].includes(x.id))return false; // pistes déjà là avant le 28/12 : délai dépassé
+const F=S.first||(S.first={}),vu=[F[x.id],x.found,today()].filter(v=>/^\d{4}-\d{2}-\d{2}/.test(v||'')).sort()[0];
+if(F[x.id]!==vu){F[x.id]=vu;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+return vu>jourAvant(7)&&!(x.published&&x.published<jourAvant(14))}
+const scCard=x=>{if(S.mails&&S.mails[x.id])x.email=S.mails[x.id];if(!x.email&&!ALLM)return'';const p=pisteDe(x);if(p&&FAIT.includes(p.st)&&!TOUT)return'';const nw=estNeuf(x);
 return `<article class="card sc" data-sid="${esc(x.id)}"><div class="top"><h3>${esc(x.title)}</h3>${nw?'<span class="tag new">Nouveau</span>':''}</div>
 <p class="meta">${esc([x.company,x.city].filter(Boolean).join(' · '))}</p>
 <p class="meta">${x.published?'Publiée le '+esc(x.published)+' · ':''}${x.start?'Début '+esc(x.start)+' · ':''}${esc(x.source)}${x.robot?' · 🤖 Robot':x.manual?' · ✋ Scan manuel':''}</p>${p?`<p class="meta"><b>📌 Dans le suivi : ${esc((ST.find(v=>v[0]===p.st)||[0,p.st])[1])}</b></p>`:''}
@@ -666,7 +672,7 @@ return `<article class="card sc" data-sid="${esc(x.id)}"><div class="top"><h3>${
 ${x.email?`<p class="meta">✉️ ${esc(x.email)} (à vérifier)</p>`:'<p class="meta">⚠ sans adresse e-mail</p>'}<div class="act">${x.kind==='emploi'?'<button type="button" data-apply>✉️ Candidater</button>':''}<button type="button" data-find>${x.email?'🔄 Actualiser le contact':'🔍 Rechercher le contact'}</button><button type="button" data-add>Ajouter au suivi</button><button type="button" data-hide>Masquer</button></div></article>`};
 function drawScan(){if(!D)return;
 const vis=a=>(a||[]).filter(x=>!sc().hide.includes(x.id));
-const J=vis(D.jobs),R=vis(D.recruiters),nj=J.filter(x=>!sc().seen.includes(x.id)).length;
+const J=vis(D.jobs),R=vis(D.recruiters),nj=J.filter(estNeuf).length;
 const d=D.scanned_at?new Date(D.scanned_at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'jamais';
 $('#scanInfo').textContent=(D.by?'Scan réalisé par '+D.by+' le ':'Dernier scan : ')+d+' · '+J.length+' offre(s) d’apprentissage, dont '+nj+' nouvelle(s) · '+R.length+' recruteur(s) repéré(s).'+(D.zone?' Zone : '+(D.zone==='rennes'?'autour de Rennes (60 km)':'France entière (recruteurs : autour de Rennes)')+'.':'')+(D.embedded?' (offres intégrées à l’appli, du dernier scan enregistré dans ce fichier)':'')+(D.errors&&D.errors.length?' ⚠ '+[...new Set(D.errors)].join(' · '):'');
 document.title=(nj?'('+nj+' nouvelle'+(nj>1?'s':'')+') ':'')+'Radar alternance IBODE · rentrée 09/2027';
@@ -778,7 +784,7 @@ const QE=[
 const pertEmp=x=>{const s=[x.title,x.company,x.url,x.city].join(' ');return /infirmi|\bide\b|aide.?soignant|\bffas\b|\bash\b|agent de service|auxiliaire|brancardier|allocation d.[ée]tudes|[ée]tudiant|vacat|soins|sant[ée]/i.test(s)&&!/m[ée]decin|cadre de sant[ée]|directeur|directrice|pharmacien|kin[ée]sith|psychologue|orthophon/i.test(s)&&(!x.city||/rennes|ille.et.vilaine|\(35\)|\b35\d{3}\b|cesson|saint.gr[ée]goire|chantepie|betton|bruz|vern.sur.seiche|le rheu|pac[ée]|mordelles|thorign[ée]|chartres.de.bretagne|saint.jacques/i.test(x.city)||/rennes|ille.et.vilaine|\(35\)|\b35\d{3}\b|cesson|saint.gr[ée]goire|chantepie|betton|bruz|vern.sur.seiche|le rheu|pac[ée]|mordelles|thorign[ée]|chartres.de.bretagne|saint.jacques/i.test(s))};
 function drawEmp(){const e=sc().emp,L=((e&&e.list)||[]).filter(x=>!sc().hide.includes(x.id));
 $('#empGrid').innerHTML=L.map(scCard).join('')||'<p class="empty">Aucune offre pour l’instant : clique « Chercher des emplois ».</p>';
-if(e&&e.at&&!SCANBUSY)$('#empInfo').textContent='Dernière recherche : '+new Date(e.at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})+' · '+L.length+' offre(s) affichée(s), dont '+L.filter(x=>!sc().seen.includes(x.id)).length+' nouvelle(s).'}
+if(e&&e.at&&!SCANBUSY)$('#empInfo').textContent='Dernière recherche : '+new Date(e.at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})+' · '+L.length+' offre(s) affichée(s), dont '+L.filter(estNeuf).length+' nouvelle(s).'}
 async function scanEmp(){
 if(!sc().gkey){$('#empInfo').textContent='Renseigne d’abord la clé Groq (onglet Radar, section Scan quotidien).';return}
 if(SCANBUSY){flash('Un scan est déjà en cours : attends la fin.');return}
