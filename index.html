@@ -862,16 +862,15 @@ $('#scanSave').onclick=()=>{const v=$('#scanUrl').value.trim(),g=$('#groqKey').v
 $('#scanNow').onclick=()=>scan(true);
 /* Tour de rôle des scans manuels : un scan réussi reste bloqué tant que l’autre n’est pas fait (scan à l’ouverture et robot GitHub non concernés) */
 function tourNoms(){return{scanNow:'Scanner maintenant',empGo:'Chercher des emplois'}}
-function tourLu(){try{const v=JSON.parse(localStorage.getItem('ibode_scan_tour')||'{}');return v.d===today()?v.f.filter(k=>tourNoms()[k]):[]}catch(e){return[]}}
-/* les deux faits : « ✅ fait » reste affiché, les boutons redeviennent cliquables */
-function tourBloques(){const f=tourLu();return f.length<Object.keys(tourNoms()).length?f:[]}
-function tourAfficher(){const f=tourLu(),bl=tourBloques();Object.keys(tourNoms()).forEach(k=>{const b=document.getElementById(k);if(b){b.classList.toggle('scan-fait',f.includes(k));b.classList.toggle('scan-verrou',bl.includes(k))}})}
-function tourValider(k){const f=tourBloques();if(!f.includes(k))f.push(k);if(RL[k])RL[k].due=0;try{localStorage.setItem('ibode_scan_tour',JSON.stringify({d:today(),f}))}catch(e){}tourAfficher()}
+function tourLu(){try{const v=JSON.parse(localStorage.getItem('ibode_scan_tour')||'{}');const f=v.d===today()?v.f.filter(k=>tourNoms()[k]):[];return f.length<Object.keys(tourNoms()).length?f:[]}catch(e){return[]}}
+/* tour complet : « ✅ fait » affiché 6 s sur tous, puis retour à « pas fait » pour rescanner */
+function tourAfficher(){const f=tourLu(),tout=Date.now()<(window.tourFin||0);Object.keys(tourNoms()).forEach(k=>{const b=document.getElementById(k);if(b){b.classList.toggle('scan-fait',tout||f.includes(k));b.classList.toggle('scan-verrou',!tout&&f.includes(k))}})}
+function tourValider(k){let f=tourLu();if(!f.includes(k))f.push(k);if(RL[k])RL[k].due=0;if(f.length>=Object.keys(tourNoms()).length){f=[];window.tourFin=Date.now()+6000;setTimeout(tourAfficher,6100);setTimeout(()=>flash('✅ Tous les scans sont faits : nouveau tour.'),300)}try{localStorage.setItem('ibode_scan_tour',JSON.stringify({d:today(),f}))}catch(e){}tourAfficher()}
 /* Scan manuel incomplet (quota Groq) : relancé tout seul, 2 fois au plus, à 2 min d’écart, tant que l’appli est ouverte */
 const RL={};
 function relancer(k){const r=RL[k]||(RL[k]={n:0});if(r.n>=2)return;r.n++;r.due=Date.now()+120000;setTimeout(()=>flash('⏳ Scan incomplet : relance automatique dans 2 min.'),1500)}
 setInterval(()=>{tourAfficher();for(const k in RL){const r=RL[k];if(r.due&&Date.now()>=r.due&&!SCANBUSY&&document.visibilityState!=='hidden'){r.due=0;k==='scanNow'?scan(true):scanEmp()}}},15000);
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#scanNow,#empGo'),f=tourBloques();if(b&&f.includes(b.id)){e.preventDefault();e.stopImmediatePropagation();flash('🔒 Déjà fait. Lancez d’abord « '+Object.entries(tourNoms()).filter(([k])=>!f.includes(k)).map(x=>x[1]).join(' » et « ')+' ».')}},true);
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#scanNow,#empGo'),f=tourLu();if(b&&f.includes(b.id)){e.preventDefault();e.stopImmediatePropagation();flash('🔒 Déjà fait. Lancez d’abord « '+Object.entries(tourNoms()).filter(([k])=>!f.includes(k)).map(x=>x[1]).join(' » et « ')+' ».')}},true);
 tourAfficher();
 $('#gSync').checked=sc().gsync!==0;$('#gSync').onchange=e=>{sc().gsync=e.target.checked?1:0;save()};
 $('#scanSeen').onclick=()=>{if(!D)return;[...(D.jobs||[]),...(D.recruiters||[])].forEach(x=>{if(!sc().seen.includes(x.id))sc().seen.push(x.id)});save();drawScan()};
