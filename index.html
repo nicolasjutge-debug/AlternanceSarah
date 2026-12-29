@@ -400,7 +400,7 @@ const links=i=>[i.t==='hublo'?'<a href="https://www.hublo.com/" target="_blank" 
 `<a href="${esc(G(i.t==='ecole'||i.t==='hors'?i.n+' apprentissage IBODE 2027':'alternance IBODE '+i.n))}" target="_blank" rel="noopener">Recherche web</a>`].join('');
 const mq=i=>{if(!S.mail.pre)return'';const j=!!i&&isJob(i),x=mailFor(j,0,j&&posteOf(i));return'?subject='+encodeURIComponent(x.subj)+'&body='+encodeURIComponent(x.body.replace(/\r?\n/g,'\r\n'))};
 const cl=(c,i)=>[...new Set(String(c||'').match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g)||[])].map(m=>`<a href="mailto:${esc(m)}${esc(mq(i))}">${esc(m)}</a>`).join('')+[...new Set(String(c||'').match(/0\d(?: ?\d{2}){4}/g)||[])].map(t=>`<a href="tel:${esc(t.replace(/ /g,''))}">${esc(t)}</a>`).join('');
-const card=i=>`<article class="card" data-id="${esc(i.id)}" data-st="${esc(i.st)}" data-emp="${esc(empNom(i))}">
+const card=i=>`<article class="card" data-id="${esc(i.id)}" data-st="${esc(i.st)}" data-emp="${esc(empNom(i))}" data-mail="${esc(i.c||'')}" data-ville="${esc(i.v||'')}">
 <div class="top"><h3>${esc(i.n)}</h3><span class="tag t-${esc(i.t)}">${TY[i.t]||''}</span></div>
 <p class="meta">${esc(i.v)}</p><div class="links">${links(i)}${cl(i.c,i)}</div>
 <div class="two"><label>Statut<select data-f="st">${ST.map(([k,l])=>`<option value="${k}"${i.st===k?' selected':''}>${l}</option>`).join('')}</select></label>
@@ -433,18 +433,29 @@ const gone=x=>{const H=S.scan.hide||[],u=urlK(x);return H.includes(x.id)||H.incl
 function uniq(list){const out=[],vu=new Map();let n=0;list.forEach(x=>{const k=[sigK(x),urlK(x)].filter(Boolean),y=k.map(v=>vu.get(v)).find(Boolean);k.forEach(v=>vu.set(v,y||x));if(y){n++;if(!y.email&&x.email)y.email=x.email}else out.push(x)});return{list:out,n}}
 /* doublons possibles (même employeur, même poste, autre source ou date) : signalés, à trancher à la main */
 let DBL=new Set();
-function doublons(l){const d=new Set(),dom=x=>{const m=/@([\w.-]+)$/.exec(String(x.email||'').toLowerCase());return m&&!/^(gmail|orange|wanadoo|free|hotmail|outlook|yahoo|laposte|sfr)\./.test(m[1])?m[1]:''},v=x=>nk(x.city).split(' ')[0],r=x=>/bloc|ibode/i.test(x.title||'');
-l.forEach((a,i)=>l.slice(i+1).forEach(b=>{const same=(orgN(a.company)&&orgN(a.company)===orgN(b.company))||(dom(a)&&dom(a)===dom(b));if(same&&(!v(a)||!v(b)||v(a)===v(b))&&((r(a)&&r(b))||titK(a)===titK(b))){d.add(a.id);d.add(b.id)}}));return d}
+function doublons(l){const d=new Set(),dom=x=>{const m=/@([\w.-]+)$/.exec(String(x.email||'').toLowerCase());return m&&!/^(gmail|orange|wanadoo|free|hotmail|outlook|yahoo|laposte|sfr)\./.test(m[1])?m[1]:''},v=x=>vk(x.city),r=x=>/bloc|ibode/i.test(x.title||'');
+l.forEach((a,i)=>l.slice(i+1).forEach(b=>{const same=memeEmp({n:a.company,m:a.email,v:a.city},{n:b.company,m:b.email,v:b.city});if(same&&(!v(a)||!v(b)||v(a)===v(b))&&((r(a)&&r(b))||titK(a)===titK(b))){d.add(a.id);d.add(b.id)}}));return d}
+/* Une seule règle « même employeur » pour l’alerte ET le regroupement */
+const domK=m=>{const d=(/@([\w-]+(?:\.[\w-]+)+)/.exec(String(m||'').toLowerCase())||[])[1]||'';return/^(gmail|orange|wanadoo|free|hotmail|outlook|yahoo|laposte|sfr)\./.test(d)?'':d};
+const GW=/^(chu|ch|chru|ghr|ght|gh|hopital|hopitaux|clinique|polyclinique|centre|hospitalier|prive|prives|mutualiste|groupe|cfa|ecole|institut|ifsi|sante|universite|rennes|bretagne)$/;
+const dans=(a,b)=>{const w=a.split(' ');return w.length>1&&w.some(x=>!GW.test(x))&&(' '+b+' ').includes(' '+a+' ')};
+const vk=v=>nk(String(v||'').replace(/\(.*$/,''));
+const infoC=c=>({n:c.dataset.emp,m:c.dataset.mail,v:c.dataset.ville});
+function memeEmp(a,b){const id=n=>((empCle(n||'')||[''])[0]).replace(/\bchru\b/g,'chu'),x=id(a.n),y=id(b.n);if(x&&y&&(x===y||dans(x,y)||dans(y,x)))return true;
+const d=domK(a.m),v=vk(a.v);return!!d&&d===domK(b.m)&&!!v&&v===vk(b.v)}
 function empCle(brut){const nom=empA(brut);const k=orgN(brut);
 if(!k||/^(rennes|bretagne|ibode|hopital|clinique|chu|ch)$|confidentiel|non communique|anonyme/.test(k))return null;
 if(/\bchu rennes\b|pontchaillou/.test(k))return['chu rennes','CHU de Rennes'];
 if(/hopitaux prives rennais|chp saint gregoire/.test(k))return['hpr','Hôpitaux Privés Rennais'];
 const m=k.match(/\b(chu|chru|ch) (saint [a-z]+|guillaume regnier|bretagne atlantique|[a-z]+)/);
 return[m?m[1]+' '+m[2]:k,String(nom).replace(/\s*[(:].*$/,'').trim()]}
-function grouper(id){const g=document.getElementById(id);if(!g)return;const O=grouper.o||(grouper.o=new Set()),M=new Map();
-[...g.children].forEach(c=>{const e=c.matches('.card')&&empCle(c.dataset.emp||'');if(!e)return;if(!M.has(e[0]))M.set(e[0],{lib:e[1],l:[]});M.get(e[0]).l.push(c)});
-M.forEach(({lib,l},k)=>{if(l.length<2)return;const d=document.createElement('details'),key=id+'|'+k;d.className='grp';d.open=O.has(key);
-d.innerHTML='<summary>🏥 '+esc(lib)+' · '+l.length+'</summary><div class="grid"></div>';d.ontoggle=()=>d.open?O.add(key):O.delete(key);g.insertBefore(d,l[0]);d.lastChild.append(...l)})}
+function grouper(id){const g=document.getElementById(id);if(!g)return;const O=grouper.o||(grouper.o=new Set()),G=[];
+[...g.children].forEach(c=>{const e=c.matches('.card')&&empCle(c.dataset.emp||'');if(!e)return;const hit=G.filter(x=>x.l.some(d=>memeEmp(infoC(c),infoC(d))));
+if(!hit.length){G.push({k:e[0],lib:e[1],l:[c]});return}const t=hit[0];hit.slice(1).forEach(x=>{t.l.push(...x.l);G.splice(G.indexOf(x),1)});t.l.push(c);if(e[1].length<t.lib.length)t.lib=e[1]});
+G.forEach(({k,lib,l})=>{if(l.length<2)return;const d=document.createElement('details'),key=id+'|'+k;d.className='grp';d.open=O.has(key);
+const P=id==='scanGrid'||id==='recGrid'?S.items.filter(i=>l.some(c=>memeEmp(infoC(c),{n:empNom(i),m:i.c,v:i.v}))):[];
+d.innerHTML='<summary>🏥 '+esc(lib)+' · '+l.length+(P.length?' · 📌 '+P.length+' piste'+(P.length>1?'s':''):'')+'</summary>'+(P.length?'<p class="meta">📌 Dans le suivi des pistes : '+P.map(i=>esc(i.n)+' ('+esc((ST.find(v=>v[0]===i.st)||[0,i.st])[1])+')').join(' ; ')+'</p>':'')+'<div class="grid"></div>';
+d.ontoggle=()=>d.open?O.add(key):O.delete(key);g.insertBefore(d,l[0]);d.lastChild.append(...l)})}
 function draw(){
 if(typeof renderSugg==='function'&&document.getElementById('sugg'))renderSugg();
 const cnt={};S.items.forEach(i=>cnt[i.st]=(cnt[i.st]||0)+1);
@@ -692,7 +703,7 @@ const F=S.first||(S.first={}),vu=[F[x.id],x.found,today()].filter(v=>/^\d{4}-\d{
 if(F[x.id]!==vu){F[x.id]=vu;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 return vu>jourAvant(7)&&!(x.published&&x.published<jourAvant(14))}
 const scCard=x=>{if(S.mails&&S.mails[x.id])x.email=S.mails[x.id];if(!x.email&&!ALLM)return'';const p=pisteDe(x);if(p&&FAIT.includes(p.st)&&!TOUT)return'';const nw=estNeuf(x);
-return `<article class="card sc" data-sid="${esc(x.id)}" data-emp="${esc(x.company||'')}"><div class="top"><h3>${esc(x.title)}</h3>${nw?'<span class="tag new">Nouveau</span>':''}</div>
+return `<article class="card sc" data-sid="${esc(x.id)}" data-emp="${esc(x.company||'')}" data-mail="${esc(x.email||'')}" data-ville="${esc(x.city||'')}"><div class="top"><h3>${esc(x.title)}</h3>${nw?'<span class="tag new">Nouveau</span>':''}</div>
 <p class="meta">${esc([x.company,x.city].filter(Boolean).join(' · '))}</p>
 <p class="meta">${x.published?'Publiée le '+esc(x.published)+' · ':''}${x.start?'Début '+esc(x.start)+' · ':''}${esc(x.source)}${x.robot?' · 🤖 Robot':x.manual?' · ✋ Scan manuel':''}</p>${p?`<p class="meta"><b>📌 Dans le suivi : ${esc((ST.find(v=>v[0]===p.st)||[0,p.st])[1])}</b></p>`:''}
 ${DBL.has(x.id)?'<p class="meta" style="color:#a35200;font-weight:700">⚠ Doublon possible : même employeur. Compare les annonces et supprime celle en trop.</p>':''}
@@ -706,7 +717,7 @@ $('#scanInfo').textContent=(D.by?'Scan réalisé par '+D.by+' le ':'Dernier scan
 document.title=(nj?'('+nj+' nouvelle'+(nj>1?'s':'')+') ':'')+'Radar alternance IBODE · rentrée 09/2027';
 $('#scanGrid').innerHTML=J.map(scCard).join('')||'<p class="empty">Aucune offre d’apprentissage IBODE au dernier scan.</p>';
 $('#scanDiag').textContent=(D.diag||[]).join('\n');
-$('#recGrid').innerHTML=R.map(scCard).join('');grouper('scanGrid');grouper('recGrid');try{drawS()}catch(e){}}
+$('#recGrid').innerHTML=R.map(scCard).join('');{const sg=$('#scanGrid'),J2=[...sg.querySelectorAll(':scope>.card')];$('#recGrid').querySelectorAll(':scope>.card').forEach(c=>{if(J2.some(d=>memeEmp(infoC(c),infoC(d))))sg.appendChild(c)})}grouper('scanGrid');grouper('recGrid');try{drawS()}catch(e){}}
 const gp=(o,p)=>p.split('.').reduce((a,k)=>a==null?a:a[k],o);
 const nz=(x,kind)=>({id:String(gp(x,'identifier.id')??gp(x,'identifier.partner_job_id')??''),kind,title:gp(x,'offer.title')||(kind==='recruteur'?'Recruteur identifié':'(sans titre)'),company:gp(x,'workplace.name')||gp(x,'workplace.brand')||gp(x,'workplace.legal_name')||'',city:gp(x,'workplace.location.address')||'',url:gp(x,'apply.url')||gp(x,'workplace.website')||'',published:String(gp(x,'offer.publication.creation')||'').slice(0,10),start:String(gp(x,'contract.start')||'').slice(0,10),source:gp(x,'identifier.partner_label')||'La bonne alternance'});
 const zoneOf=()=>sc().zone==='rennes'?'rennes':'fr';
