@@ -421,7 +421,21 @@ return h+(b.length?'<div class="cact">'+b.join('')+'</div>':'')}
 let VIS=[];
 /* Regroupement par employeur (déroulant) : annonces, pistes, candidatures, emplois */
 function empNom(i){const p=String(i.n||'').split(/ [·–—] /);return p.find(x=>/\b(CHU|CHRU|CH)\b|hospitalier/i.test(x))||(/^lba-/.test(i.id)?p[p.length-1]:p[0])}
-function empCle(nom){const k=String(nom).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/centre hospitalier (regional )?(et )?universitaire/g,'chu').replace(/centre hospitalier/g,'ch').replace(/\b(de|du|des|la|le|les|l|d)\b/g,' ').replace(/[^a-z0-9]+/g,' ').trim();
+/* Même employeur et doublons d’annonces */
+const empA=n=>{const s=String(n||''),m=/\(([^)]*\b(?:CHU|CHRU|CH|GHR|GHT|GH)\b[^)]*\s[^)]*)\)/i.exec(s);return(m?m[1]:s).replace(/groupe hospitalier (de la )?r[ée]gion (de )?/i,'GHR ')};
+const nk=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+const orgN=n=>nk(empA(n)).replace(/centre hospitalier (regional )?(et )?universitaire/,'chu').replace(/centre hospitalier/,'ch').replace(/\b(de|du|des|la|le|les|l|d|et)\b/g,' ').replace(/\s+/g,' ').trim();
+const titK=x=>nk(x.title).replace(/\b(h f|f h|hf|e)\b/g,' ').replace(/\s+/g,' ').trim();
+const urlK=x=>{const u=String(x.url||'').replace(/#.*$/,'').replace(/[?&]utm_[^&]*/g,'').replace(/\/+$/,'').toLowerCase();return u?u+'|'+titK(x):''};
+const sigK=x=>orgN(x.company)?[orgN(x.company),titK(x),x.published||'',nk(String(x.source||'').split('·')[0]),nk(x.city).split(' ')[0]].join('|'):'id:'+x.id;
+const gone=x=>{const H=S.scan.hide||[],u=urlK(x);return H.includes(x.id)||H.includes('sig:'+sigK(x))||(!!u&&H.includes('url:'+u))};
+/* doublons certains (même lien ou même publication) : une seule carte */
+function uniq(list){const out=[],vu=new Map();let n=0;list.forEach(x=>{const k=[sigK(x),urlK(x)].filter(Boolean),y=k.map(v=>vu.get(v)).find(Boolean);k.forEach(v=>vu.set(v,y||x));if(y){n++;if(!y.email&&x.email)y.email=x.email}else out.push(x)});return{list:out,n}}
+/* doublons possibles (même employeur, même poste, autre source ou date) : signalés, à trancher à la main */
+let DBL=new Set();
+function doublons(l){const d=new Set(),dom=x=>{const m=/@([\w.-]+)$/.exec(String(x.email||'').toLowerCase());return m&&!/^(gmail|orange|wanadoo|free|hotmail|outlook|yahoo|laposte|sfr)\./.test(m[1])?m[1]:''},v=x=>nk(x.city).split(' ')[0],r=x=>/bloc|ibode/i.test(x.title||'');
+l.forEach((a,i)=>l.slice(i+1).forEach(b=>{const same=(orgN(a.company)&&orgN(a.company)===orgN(b.company))||(dom(a)&&dom(a)===dom(b));if(same&&(!v(a)||!v(b)||v(a)===v(b))&&((r(a)&&r(b))||titK(a)===titK(b))){d.add(a.id);d.add(b.id)}}));return d}
+function empCle(brut){const nom=empA(brut);const k=orgN(brut);
 if(!k||/^(rennes|bretagne|ibode|hopital|clinique|chu|ch)$|confidentiel|non communique|anonyme/.test(k))return null;
 if(/\bchu rennes\b|pontchaillou/.test(k))return['chu rennes','CHU de Rennes'];
 if(/hopitaux prives rennais|chp saint gregoire/.test(k))return['hpr','Hôpitaux Privés Rennais'];
@@ -681,13 +695,14 @@ const scCard=x=>{if(S.mails&&S.mails[x.id])x.email=S.mails[x.id];if(!x.email&&!A
 return `<article class="card sc" data-sid="${esc(x.id)}" data-emp="${esc(x.company||'')}"><div class="top"><h3>${esc(x.title)}</h3>${nw?'<span class="tag new">Nouveau</span>':''}</div>
 <p class="meta">${esc([x.company,x.city].filter(Boolean).join(' · '))}</p>
 <p class="meta">${x.published?'Publiée le '+esc(x.published)+' · ':''}${x.start?'Début '+esc(x.start)+' · ':''}${esc(x.source)}${x.robot?' · 🤖 Robot':x.manual?' · ✋ Scan manuel':''}</p>${p?`<p class="meta"><b>📌 Dans le suivi : ${esc((ST.find(v=>v[0]===p.st)||[0,p.st])[1])}</b></p>`:''}
+${DBL.has(x.id)?'<p class="meta" style="color:#a35200;font-weight:700">⚠ Doublon possible : même employeur. Compare les annonces et supprime celle en trop.</p>':''}
 <div class="links">${okUrl(x.url)?`<a href="${esc(x.url)}" target="_blank" rel="noopener">Voir l’annonce</a>`:''}<a href="${G('"'+(x.company||x.title)+'" '+(x.city||'')+' recrutement e-mail')}" target="_blank" rel="noopener">Chercher le contact sur le web</a></div>
-${x.email?`<p class="meta">✉️ ${esc(x.email)} (à vérifier)</p>`:'<p class="meta">⚠ sans adresse e-mail</p>'}<div class="act">${x.kind==='emploi'?'<button type="button" data-apply>✉️ Candidater</button>':''}<button type="button" data-find>${x.email?'🔄 Actualiser le contact':'🔍 Rechercher le contact'}</button><button type="button" data-add>Ajouter au suivi</button><button type="button" data-hide>Masquer</button></div></article>`};
+${x.email?`<p class="meta">✉️ ${esc(x.email)} (à vérifier)</p>`:'<p class="meta">⚠ sans adresse e-mail</p>'}<div class="act">${x.kind==='emploi'?'<button type="button" data-apply>✉️ Candidater</button>':''}<button type="button" data-find>${x.email?'🔄 Actualiser le contact':'🔍 Rechercher le contact'}</button><button type="button" data-add>Ajouter au suivi</button><button type="button" data-hide>🗑️ Supprimer</button></div></article>`};
 function drawScan(){if(!D)return;
-const vis=a=>(a||[]).filter(x=>!sc().hide.includes(x.id));
-const J=vis(D.jobs),R=vis(D.recruiters),nj=J.filter(estNeuf).length;
+const vis=a=>uniq((a||[]).filter(x=>!gone(x)));
+const vj=vis(D.jobs),J=vj.list,R=vis(D.recruiters).list;DBL=doublons([...J,...R]);const nj=J.filter(estNeuf).length;
 const d=D.scanned_at?new Date(D.scanned_at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'jamais';
-$('#scanInfo').textContent=(D.by?'Scan réalisé par '+D.by+' le ':'Dernier scan : ')+d+' · '+J.length+' offre(s) d’apprentissage, dont '+nj+' nouvelle(s) · '+R.length+' recruteur(s) repéré(s).'+(D.zone?' Zone : '+(D.zone==='rennes'?'autour de Rennes (60 km)':'France entière (recruteurs : autour de Rennes)')+'.':'')+(D.embedded?' (offres intégrées à l’appli, du dernier scan enregistré dans ce fichier)':'')+(D.errors&&D.errors.length?' ⚠ '+[...new Set(D.errors)].join(' · '):'');
+$('#scanInfo').textContent=(D.by?'Scan réalisé par '+D.by+' le ':'Dernier scan : ')+d+' · '+J.length+' offre(s) d’apprentissage, dont '+nj+' nouvelle(s) · '+R.length+' recruteur(s) repéré(s).'+(vj.n?' '+vj.n+' doublon(s) identique(s) fusionné(s).':'')+(D.zone?' Zone : '+(D.zone==='rennes'?'autour de Rennes (60 km)':'France entière (recruteurs : autour de Rennes)')+'.':'')+(D.embedded?' (offres intégrées à l’appli, du dernier scan enregistré dans ce fichier)':'')+(D.errors&&D.errors.length?' ⚠ '+[...new Set(D.errors)].join(' · '):'');
 document.title=(nj?'('+nj+' nouvelle'+(nj>1?'s':'')+') ':'')+'Radar alternance IBODE · rentrée 09/2027';
 $('#scanGrid').innerHTML=J.map(scCard).join('')||'<p class="empty">Aucune offre d’apprentissage IBODE au dernier scan.</p>';
 $('#scanDiag').textContent=(D.diag||[]).join('\n');
@@ -795,7 +810,7 @@ const QE=[
 'missions d’intérim santé pour étudiant infirmier faisant fonction d’aide-soignant à Rennes (Appel Médical, Adecco Médical, Vitalis Médical)',
 'recrutement d’aide-soignant ou d’étudiant infirmier au CHGR, au Centre Eugène Marquis, au Pôle Saint-Hélier, chez VYV3 Bretagne, à l’ADMR et dans les EHPAD de Rennes et alentours'];
 const pertEmp=x=>{const s=[x.title,x.company,x.url,x.city].join(' ');return /infirmi|\bide\b|aide.?soignant|\bffas\b|\bash\b|agent de service|auxiliaire|brancardier|allocation d.[ée]tudes|[ée]tudiant|vacat|soins|sant[ée]/i.test(s)&&!/m[ée]decin|cadre de sant[ée]|directeur|directrice|pharmacien|kin[ée]sith|psychologue|orthophon/i.test(s)&&(!x.city||/rennes|ille.et.vilaine|\(35\)|\b35\d{3}\b|cesson|saint.gr[ée]goire|chantepie|betton|bruz|vern.sur.seiche|le rheu|pac[ée]|mordelles|thorign[ée]|chartres.de.bretagne|saint.jacques/i.test(x.city)||/rennes|ille.et.vilaine|\(35\)|\b35\d{3}\b|cesson|saint.gr[ée]goire|chantepie|betton|bruz|vern.sur.seiche|le rheu|pac[ée]|mordelles|thorign[ée]|chartres.de.bretagne|saint.jacques/i.test(s))};
-function drawEmp(){const e=sc().emp,L=((e&&e.list)||[]).filter(x=>!sc().hide.includes(x.id));
+function drawEmp(){const e=sc().emp,L=uniq(((e&&e.list)||[]).filter(x=>!gone(x))).list;DBL=doublons(L);
 $('#empGrid').innerHTML=L.map(scCard).join('')||'<p class="empty">Aucune offre pour l’instant : clique « Chercher des emplois ».</p>';grouper('empGrid');
 if(e&&e.at&&!SCANBUSY)$('#empInfo').textContent='Dernière recherche : '+new Date(e.at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'})+' · '+L.length+' offre(s) affichée(s), dont '+L.filter(estNeuf).length+' nouvelle(s).'}
 async function scanEmp(){
@@ -837,7 +852,7 @@ document.addEventListener('click',async e=>{const c=e.target.closest('[data-sid]
 const id=c.dataset.sid,x=[...((D&&D.jobs)||[]),...((D&&D.recruiters)||[]),...((sc().emp&&sc().emp.list)||[])].find(y=>y.id===id);if(!x)return;
 if(e.target.matches('[data-find]'))return contactOffre(x,e.target);
 if(e.target.matches('[data-apply]'))return applyJob(x);
-if(e.target.matches('[data-hide]')){sc().hide.push(id);save();drawScan();drawEmp()}
+if(e.target.matches('[data-hide]')){if(!confirm('Supprimer cette annonce ?\n'+x.title+' · '+x.company+'\n'+[x.published,x.source].filter(Boolean).join(' · ')+'\nElle ne reviendra pas aux prochains scans.'))return;const u=urlK(x);[id,'sig:'+sigK(x),u&&'url:'+u].forEach(k=>{if(k&&!sc().hide.includes(k))sc().hide.push(k)});save();drawScan();drawEmp()}
 if(e.target.matches('[data-add]')){const m=await needMail(x);if(!m)return;x.email=m}
 if(e.target.matches('[data-add]')){const pid='lba-'+id;
 if(S.items.some(i=>i.id===pid)){flash('Déjà dans le suivi.');return}
