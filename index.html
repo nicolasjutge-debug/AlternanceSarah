@@ -757,7 +757,7 @@ const GM_DEF='openai/gpt-oss-20b',GM_ALT='openai/gpt-oss-120b',LIGHT=' Une seule
 const GMODEL=()=>GM_DEF;
 let GQI=0,GQN=QG.length,GQT='#scanInfo';
 const attente=async(sec,txt)=>{const fin=Date.now()+sec*1000;for(;;){const r=Math.ceil((fin-Date.now())/1000);if(r<=0)break;$(GQT).textContent=txt+' nouvel essai dans '+r+' s';await new Promise(z=>setTimeout(z,Math.min(1000,fin-Date.now()+20)))}};
-let GBLOC=0;const GBM={},libre=()=>[GM_DEF,GM_ALT].find(m=>(GBM[m]||0)<=Date.now());const quotaMsg=()=>'Groq : quota atteint (429), réessaie après '+new Date(GBLOC).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+let GBLOC=0;const GBM={},libre=()=>[GM_DEF,GM_ALT].find(m=>(GBM[m]||0)<=Date.now());const quotaMsg=()=>'Groq : quota atteint (429), disponible à '+new Date(GBLOC).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
 const duTour=(l,k)=>{let t=0;try{t=+localStorage.getItem(k)||0;localStorage.setItem(k,t+1)}catch(e){}return[l[(2*t)%l.length],l[(2*t+1)%l.length]]};
 async function groqQ(q,raw,lg){if(Date.now()<GBLOC)throw new Error(quotaMsg());const key=sc().gkey;let model=libre()||GMODEL(),light=!!lg,w=0,n413=0,n400=0;
 for(let t=0;t<12;t++){const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,temperature:.3,max_completion_tokens:light?1400:2048,reasoning_effort:'low',tool_choice:'required',tools:[{type:'browser_search'}],messages:[{role:'user',content:(raw?q:PG(q))+(light?LIGHT:'')}]})});
@@ -822,7 +822,7 @@ const mg=mergeD(parts);mg.jobs.forEach(x=>{x.found=x.found||fm.get(x.id)||t0});
 await fillMails(mg.jobs,'#scanInfo');
 D={scanned_at:by.length?new Date().toISOString():(base&&base.scanned_at)||new Date().toISOString(),by:by.length?'cette appli ('+by.join(' + ')+')':(base&&base.by)||'',zone:zoneOf(),jobs:mg.jobs,recruiters:mg.recruiters,errors:[...errs,...((base&&base.errors)||[]).map(e=>'🤖 Robot : '+e)],diag:[...diag,'Total affiché : '+mg.jobs.length+' offre(s), '+mg.recruiters.length+' recruteur(s).'],embedded:!by.length&&!!(base&&base.embedded)};
 if(force===true&&GS&&GS.total){if(GS.ok===GS.total)tourValider('scanNow');else relancer('scanNow')}
-done(by.length>0);}
+done(by.length>0);if(force===true)noteReprise('scanNow','#scanInfo')}
 const QE=[
 'offres d’emploi aide-soignant ou faisant fonction d’aide-soignant pour étudiant infirmier à Rennes (CHU de Rennes, cliniques, EHPAD)',
 'contrat d’allocation d’études ou offres réservées aux étudiants infirmiers de 3e année à Rennes et en Ille-et-Vilaine (CHU de Rennes, centres hospitaliers)',
@@ -859,7 +859,7 @@ if(ok>0||list.length){sc().emp={at:Date.now(),list};save()}
 drawEmp();
 if(faits.size===QU.length)tourValider('empGo');else relancer('empGo');
 const avecMail=list.filter(x=>x.email).length,errMail=MAILERR;
-$('#empInfo').textContent=avecMail+'/'+list.length+' offre(s) avec e-mail'+(errMail?' ⚠ '+errMail:'')+' · '+(ok?ok+'/'+QU.length+' recherches abouties · ':'')+nw+' nouvelle(s) offre(s) retenue(s)'+(rej?', '+rej+' écartée(s) (hors Rennes ou hors sujet)':'')+(errs.length?' ⚠ '+[...new Set(errs)].join(' · '):'')+'.'}
+$('#empInfo').textContent=avecMail+'/'+list.length+' offre(s) avec e-mail'+(errMail?' ⚠ '+errMail:'')+' · '+(ok?ok+'/'+QU.length+' recherches abouties · ':'')+nw+' nouvelle(s) offre(s) retenue(s)'+(rej?', '+rej+' écartée(s) (hors Rennes ou hors sujet)':'')+(errs.length?' ⚠ '+[...new Set(errs)].join(' · '):'')+'.';noteReprise('empGo','#empInfo')}
 finally{SCANBUSY=false;GQT='#scanInfo';GQN=QG.length;bt.forEach(b=>{b.disabled=false})}}
 async function empLoad(){try{let f=null,g=null;try{f=await scanFile('emplois.json')}catch(e){}try{g=JSON.parse(document.getElementById('emploisEmbed').textContent)}catch(e){}const jobs=[].concat((f&&f.jobs)||[],(g&&g.jobs)||[]).map(x=>x&&!x.pinned?{...x,robot:true}:x);$('#empRobot').textContent=f&&f.scanned_at?'🤖 Dernier scan automatique : '+quand(f.scanned_at):'🤖 Aucun résultat du scan automatique pour l’instant.';if(!jobs.length)return;const at=Date.parse((f&&f.scanned_at)||(g&&g.scanned_at))||Date.now(),t0=today(),e=sc().emp||(sc().emp={at:0,list:[]}),hid=sc().hide||[];e.list=(e.list||[]).filter(x=>(x.found||t0)>=addD(t0,-45));const have=new Set(e.list.flatMap(x=>[x.id,normK(x.title+' '+x.company)]));(e.list||[]).forEach(y=>{if(jobs.some(j=>j&&j.id===y.id&&j.robot))y.robot=true});let n=0;jobs.forEach(x=>{const k=x&&normK(x.title+' '+x.company);if(!x||!x.id||have.has(x.id)||have.has(k)||hid.includes(x.id))return;e.list.push(x);have.add(x.id);have.add(k);n++});if(n){e.at=at;save()}drawEmp()}catch(e){}}
 $('#empGo').onclick=scanEmp;
@@ -878,21 +878,29 @@ $('#empLinks').innerHTML='Recherches prêtes, sans clé :'+[
 ['Établissements',[['Service public',SD('choisirleservicepublic.gouv.fr')],['CHU de Rennes',SD('chu-rennes.fr')],['CHGR',SN('Centre hospitalier Guillaume Régnier')],['Eugène Marquis',SN('Centre Eugène Marquis')],['Saint-Hélier',SN('Pôle Saint-Hélier')],['VYV3',SN('VYV3 Bretagne')],['Vivalto (HPR)',SD('vivalto-sante.com')],['Saint-Laurent',SD('stlaurent.hstv.fr')],['Elsan',SD('elsan.care')],['Ramsay',SD('ramsaysante.fr')],['CH de Vitré',SD('ch-vitre.fr')],['CH de Fougères',SD('ch-fougeres.fr')]]]
 ].map(([g,l])=>`<br><b>${g}</b> : `+l.map(([t,u])=>`<a target="_blank" rel="noopener" href="${u}">${t}</a>`).join(' · ')).join('');
 drawEmp();
-$('#scanSave').onclick=()=>{const v=$('#scanUrl').value.trim(),g=$('#groqKey').value.trim();if(v&&!okUrl(v))return flash('Adresse invalide.');if(g&&!/^gsk_/.test(g))return flash('Une clé Groq commence par gsk_.');sc().url=v;delete sc().key;if(g!==(sc().gkey||''))sc().gkeyAt=Date.now();sc().gkey=g;$('#groqSt').textContent=g?'✓ enregistrée sur cet appareil':'à remplir';delete sc().gmodel;save();gkReport();scan(true)};
+$('#scanSave').onclick=()=>{const v=$('#scanUrl').value.trim(),g=$('#groqKey').value.trim();if(v&&!okUrl(v))return flash('Adresse invalide.');if(g&&!/^gsk_/.test(g))return flash('Une clé Groq commence par gsk_.');sc().url=v;delete sc().key;if(g!==(sc().gkey||'')){sc().gkeyAt=Date.now();GBLOC=0;for(const m in GBM)delete GBM[m]}sc().gkey=g;$('#groqSt').textContent=g?'✓ enregistrée sur cet appareil':'à remplir';delete sc().gmodel;save();gkReport();scan(true)};
 $('#scanNow').onclick=()=>scan(true);
 /* Tour de rôle des scans manuels : un scan réussi reste bloqué tant que l’autre n’est pas fait (scan à l’ouverture et robot GitHub non concernés) */
 function tourNoms(){return{scanNow:'Scanner maintenant',empGo:'Chercher des emplois'}}
 function tourLu(){try{const v=JSON.parse(localStorage.getItem('ibode_scan_tour')||'{}');const f=v.d===today()?v.f.filter(k=>tourNoms()[k]):[];return f.length<Object.keys(tourNoms()).length?f:[]}catch(e){return[]}}
 /* tour complet : « ✅ fait » affiché 6 s sur tous, puis retour à « pas fait » pour rescanner */
 function tourAfficher(){const f=tourLu(),tout=Date.now()<(window.tourFin||0);Object.keys(tourNoms()).forEach(k=>{const b=document.getElementById(k);if(b){b.classList.toggle('scan-fait',tout||f.includes(k));b.classList.toggle('scan-verrou',!tout&&f.includes(k));b.classList.toggle('scan-attente',!tout&&!f.includes(k)&&!!(RL[k]&&RL[k].due))}})}
-function tourValider(k){try{localStorage.setItem('hr_'+k,Date.now())}catch(e){}let f=tourLu();if(!f.includes(k))f.push(k);if(RL[k]){RL[k].due=0;RL[k].n=0}if(window.tourChaine){window.tourChaine.suivant=true;window.tourChaine.apres=Date.now()+60000;setTimeout(()=>{if(window.tourChaine)flash('▶️ Scan suivant dans 1 min (limite Groq).')},300)}if(f.length>=Object.keys(tourNoms()).length){f=[];window.tourChaine=null;window.tourFin=Date.now()+6000;setTimeout(tourAfficher,6100);setTimeout(()=>flash('✅ Tous les scans sont faits : nouveau tour.'),300)}try{localStorage.setItem('ibode_scan_tour',JSON.stringify({d:today(),f}))}catch(e){}tourAfficher()}
+function tourValider(k){try{localStorage.setItem('hr_'+k,Date.now())}catch(e){}let f=tourLu();if(!f.includes(k))f.push(k);if(RL[k]){RL[k].due=0;RL[k].n=0;garderRL()}if(window.tourChaine){window.tourChaine.suivant=true;window.tourChaine.apres=Date.now()+60000;setTimeout(()=>{if(window.tourChaine)flash('▶️ Scan suivant dans 1 min (limite Groq).')},300)}if(f.length>=Object.keys(tourNoms()).length){f=[];window.tourChaine=null;window.tourFin=Date.now()+6000;setTimeout(tourAfficher,6100);setTimeout(()=>flash('✅ Tous les scans sont faits : nouveau tour.'),300)}try{localStorage.setItem('ibode_scan_tour',JSON.stringify({d:today(),f}))}catch(e){}tourAfficher()}
 /* Enchaînement : après un clic, le scan suivant part seul dès que le précédent est « fait » */
-document.addEventListener('click',e=>{if(e.isTrusted&&e.target.closest('#scanNow,#scanSave,#empGo'))window.tourChaine={suivant:false}},true);
+document.addEventListener('click',e=>{if(e.isTrusted&&e.target.closest('#scanNow,#scanSave,#empGo'))(window.tourChaine={suivant:false},Object.values(RL).forEach(r=>r.n=0))},true);
 setInterval(()=>{const c=window.tourChaine;if(!c||!c.suivant||Date.now()<c.apres||document.hidden||SCANBUSY||Object.values(RL).some(r=>r.due))return;const f=tourLu(),k=Object.keys(tourNoms()).find(x=>!f.includes(x));if(!k)return;const b=document.getElementById(k);if(!b||b.disabled)return;c.suivant=false;flash('▶️ Scan suivant lancé automatiquement.');b.click()},3000);
 /* Scan manuel incomplet (quota Groq) : relancé tout seul, 2 fois au plus, à 2 min d’écart, tant que l’appli est ouverte */
-const RL={};
-function relancer(k){const r=RL[k]||(RL[k]={n:0});if(r.n>=8)return;r.n++;r.due=Math.max(Date.now()+120000,GBLOC+5000);tourAfficher();setTimeout(()=>flash('⏳ '+(k==='empGo'?'Recherche emplois':'Scan')+' non abouti (quota ou réseau) : nouvel essai à '+new Date(r.due).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'.'),1500)}
-setInterval(()=>{tourAfficher();for(const k in RL){const r=RL[k];if(r.due&&Date.now()>=r.due&&!SCANBUSY&&document.visibilityState!=='hidden'){r.due=0;k==='scanNow'?scan(true):scanEmp()}}},15000);
+const RL={},RLK='ibode_relance';
+/* Reprises et blocage quota gardés sur l’appareil : ils survivent à la fermeture de l’appli (le jour même) */
+function garderRL(){try{localStorage.setItem(RLK,JSON.stringify({d:today(),r:RL,b:GBLOC,k:hsh(sc().gkey||'')}))}catch(e){}}
+function noteReprise(k,sel){const r=RL[k];if(r&&r.due)$(sel).textContent+=' ⏳ Reprise automatique à '+new Date(r.due).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+' : rien à relancer (appli ouverte, ou dès que tu la rouvres après cette heure).'}
+try{const v=JSON.parse(localStorage.getItem(RLK)||'{}');if(v.d===today()){Object.assign(RL,v.r);if(v.k===hsh(sc().gkey||''))GBLOC=+v.b||0}}catch(e){}
+/* écran maintenu allumé si une reprise est prévue dans moins de 10 min */
+window.scanEnCours=()=>SCANBUSY||Object.values(RL).some(r=>r.due&&r.due-Date.now()<6e5);
+function relancer(k){const r=RL[k]||(RL[k]={n:0});if(r.n>=8)return;r.n++;r.due=Math.max(Date.now()+120000,GBLOC+5000);garderRL();tourAfficher();setTimeout(()=>flash('⏳ '+(k==='empGo'?'Recherche emplois':'Scan')+' non abouti (quota ou réseau) : nouvel essai à '+new Date(r.due).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'.'),1500)}
+/* une seule reprise à la fois : l’autre attend la fin de la première au lieu d’être perdue */
+function relanceDue(){tourAfficher();if(SCANBUSY||document.hidden)return;const k=Object.keys(RL).find(x=>RL[x].due&&Date.now()>=RL[x].due);if(!k)return;RL[k].due=0;k==='scanNow'?scan(true):scanEmp()}
+setInterval(relanceDue,15000);document.addEventListener('visibilitychange',()=>setTimeout(relanceDue,1500));
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#scanNow,#empGo'),f=tourLu();if(b&&f.includes(b.id)){e.preventDefault();e.stopImmediatePropagation();flash('🔒 Déjà fait. Lancez d’abord « '+Object.entries(tourNoms()).filter(([k])=>!f.includes(k)).map(x=>x[1]).join(' » et « ')+' ».')}},true);
 tourAfficher();
 $('#gSync').checked=sc().gsync!==0;$('#gSync').onchange=e=>{sc().gsync=e.target.checked?1:0;save()};
