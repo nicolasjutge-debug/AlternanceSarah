@@ -1,5 +1,5 @@
 {
- "scanned_at": "2026-12-29T04:04:02.371Z",
+ "scanned_at": "2026-12-30T02:17:57.854Z",
  "by": "scan automatique quotidien",
  "jobs": [
   {
@@ -13,7 +13,8 @@
    "published": "2026-12-01",
    "start": "",
    "source": "Hellowork",
-   "found": "2026-12-28"
+   "found": "2026-12-28",
+   "essai": "2026-12-30"
   }
  ],
  "errors": [

@@ -166,7 +166,15 @@
    "email": "",
    "url": "",
    "essai": "2026-12-29"
+  },
+  "sg-nantes-ecole": {
+   "email": "secretariat.ifis@chu-nantes.fr",
+   "url": "https://www.chu-nantes.fr/les-essentiels",
+   "essai": "2026-12-30"
   }
  },
- "errors": []
+ "errors": [
+  "Groq : quota atteint (429)",
+  "Recherche web : 0/2 requêtes abouties"
+ ]
 }
