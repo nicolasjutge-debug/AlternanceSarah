@@ -749,16 +749,20 @@ const GM_DEF='openai/gpt-oss-20b',GM_ALT='openai/gpt-oss-120b',LIGHT=' Une seule
 const GMODEL=()=>GM_DEF;
 let GQI=0,GQN=QG.length,GQT='#scanInfo';
 const attente=async(sec,txt)=>{const fin=Date.now()+sec*1000;for(;;){const r=Math.ceil((fin-Date.now())/1000);if(r<=0)break;$(GQT).textContent=txt+' nouvel essai dans '+r+' s';await new Promise(z=>setTimeout(z,Math.min(1000,fin-Date.now()+20)))}};
-let GBLOC=0;const quotaMsg=()=>'Groq : quota atteint (429), réessaie après '+new Date(GBLOC).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+let GBLOC=0;const GBM={},libre=()=>[GM_DEF,GM_ALT].find(m=>(GBM[m]||0)<=Date.now());const quotaMsg=()=>'Groq : quota atteint (429), réessaie après '+new Date(GBLOC).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
 const duTour=(l,k)=>{let t=0;try{t=+localStorage.getItem(k)||0;localStorage.setItem(k,t+1)}catch(e){}return[l[(2*t)%l.length],l[(2*t+1)%l.length]]};
-async function groqQ(q,raw){if(Date.now()<GBLOC)throw new Error(quotaMsg());const key=sc().gkey;let model=GMODEL(),light=false,w=0,n413=0,n400=0;
-for(let t=0;t<8;t++){const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,temperature:.3,max_completion_tokens:light?1400:2048,reasoning_effort:'low',tool_choice:'required',tools:[{type:'browser_search'}],messages:[{role:'user',content:(raw?q:PG(q))+(light?LIGHT:'')}]})});
+async function groqQ(q,raw,lg){if(Date.now()<GBLOC)throw new Error(quotaMsg());const key=sc().gkey;let model=libre()||GMODEL(),light=!!lg,w=0,n413=0,n400=0;
+for(let t=0;t<12;t++){const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,temperature:.3,max_completion_tokens:light?1400:2048,reasoning_effort:'low',tool_choice:'required',tools:[{type:'browser_search'}],messages:[{role:'user',content:(raw?q:PG(q))+(light?LIGHT:'')}]})});
 if(r.status===413){if(++n413<3){light=true;if(n413===2)model=GM_ALT;await new Promise(z=>setTimeout(z,1200));continue}throw new Error('Groq : requête trop volumineuse (413)')}
 if(r.status===429||r.status>=500){let d=+r.headers.get('retry-after')||0,msg='';try{msg=String(((await r.json()).error||{}).message||'')}catch{}
 if(!d){const mm=msg.match(/try again in\s*(?:(\d+)h)?\s*(?:(\d+)m(?!s))?\s*(?:([\d.]+)s)?/i);if(mm)d=Math.ceil(3600*(+mm[1]||0)+60*(+mm[2]||0)+(+mm[3]||0))}
-if(r.status===429&&(d>90||/per day|\((TPD|RPD)\)/i.test(msg))){GBLOC=Date.now()+(d||3600)*1000;throw new Error(quotaMsg())}
-if(++w<=4){await attente(Math.min(90,d||15*w),'Recherche Groq · limite atteinte, pause · essai '+(w+1)+'/5 :');continue}
-throw new Error(r.status===429?'Groq : quota atteint (429), réessaie dans quelques minutes':'Groq indisponible ('+r.status+')')}
+if(r.status===429){GBM[model]=Date.now()+(d||(/per day|\((TPD|RPD)\)/i.test(msg)?3600:60))*1000;
+const autre=libre();if(autre){model=autre;light=true;continue}
+const m2=GBM[GM_DEF]<=GBM[GM_ALT]?GM_DEF:GM_ALT,sec=Math.ceil((GBM[m2]-Date.now())/1000);
+if(sec<=240&&++w<=4){await attente(sec+2,'Quota Groq atteint, pause ·');model=m2;light=true;continue}
+GBLOC=GBM[m2];throw new Error(quotaMsg())}
+if(++w<=4){await attente(Math.min(90,d||15*w),'Groq indisponible, pause ·');continue}
+throw new Error('Groq indisponible ('+r.status+')')}
 if(r.status===400){let er={};try{er=(await r.clone().json()).error||{}}catch{}if(/tool_use_failed|did not call a tool|failed to call|output_parse_failed/i.test(er.code+' '+er.message)){if(++n400<3){if(n400===2){model=GM_ALT;light=true}await new Promise(z=>setTimeout(z,1500));continue}throw new Error('Groq : la recherche web n’a pas abouti après 3 essais')}}
 if(!r.ok){let det='';try{det=String(((await r.json()).error||{}).message||'').slice(0,170)}catch{}throw new Error('Groq HTTP '+r.status+' · modèle « '+model+' »'+(det?' : '+det:'')+(r.status===401?' (clé refusée)':r.status===404||r.status===400?' (modèle refusé par Groq : l’appli doit être mise à jour)':''))}
 const txt=String(gp(await r.json(),'choices.0.message.content')||'').replace(/```json/gi,'').replace(/```/g,'');const m=txt.match(/\[[\s\S]*\]/);if(!m)return[];try{const a=JSON.parse(m[0]);return Array.isArray(a)?a:[]}catch{return[]}}
@@ -834,7 +838,7 @@ SCANBUSY=true;GQT='#empInfo';GQN=QE.length;const bt=['#empGo','#scanSave','#scan
 const out=[],errs=[];let ok=0,stop=false;
 const QU=duTour(QE,'tourQE');GQN=QU.length;
 try{for(let i=0;i<QU.length&&!stop;i++){GQI=i+1;$('#empInfo').textContent='Recherche emploi (Groq) '+(i+1)+'/'+QU.length+'…';
-try{out.push(...await groqQ(QU[i]));ok++}catch(e){const m=NETERR(e.message)?'appel bloqué par le navigateur, ou réseau coupé':e.message;errs.push(m);if(/HTTP (400|401|403|404)|quota atteint|bloqué/.test(m))stop=true}}
+try{out.push(...await groqQ(QU[i],false,true));ok++}catch(e){const m=NETERR(e.message)?'appel bloqué par le navigateur, ou réseau coupé':e.message;errs.push(m);if(/HTTP (400|401|403|404)|quota atteint|bloqué/.test(m))stop=true}}
 const t0=today(),old=((sc().emp&&sc().emp.list)||[]).filter(x=>(x.found||t0)>=addD(t0,-45)),oldIds=new Set(old.map(x=>x.id)),seen=new Set(),list=[];let rej=0,nw=0;
 const add=x=>{const k=normK(x.title+' '+x.company);if(seen.has(x.id)||seen.has(k))return false;seen.add(x.id);seen.add(k);list.push(x);return true};
 for(const x of out){const u=String(x&&x.url||''),url=/^https:\/\//i.test(u)?u:'';if(!url||!x.title)continue;
