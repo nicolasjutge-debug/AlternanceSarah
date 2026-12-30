@@ -98,7 +98,7 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 @media (hover:hover) and (pointer:fine){.ln.g{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}.ln.g .act{margin:0}dialog{width:min(720px,90vw)}}
 @media (pointer:coarse){.ln .act button,.cact button,.top .ghost{min-height:44px}.ln.g .act button{padding:10px 16px}}
 input[type=date]{-webkit-appearance:none;appearance:none;display:block;box-sizing:border-box;min-width:0;max-width:100%;min-height:40px}
-.scan-verrou{opacity:.45;filter:grayscale(1);pointer-events:none}.dl{display:block}.scan-fait::after{content:" ✅ fait"}
+.scan-verrou{opacity:.45;filter:grayscale(1);pointer-events:none}.dl{display:block}.scan-fait::after{content:" ✅ fait"}.scan-attente::after{content:" ⏳ en attente"}
 </style>
 </head>
 <body>
@@ -751,14 +751,15 @@ let GQI=0,GQN=QG.length,GQT='#scanInfo';
 const attente=async(sec,txt)=>{const fin=Date.now()+sec*1000;for(;;){const r=Math.ceil((fin-Date.now())/1000);if(r<=0)break;$(GQT).textContent=txt+' nouvel essai dans '+r+' s';await new Promise(z=>setTimeout(z,Math.min(1000,fin-Date.now()+20)))}};
 let GBLOC=0;const quotaMsg=()=>'Groq : quota atteint (429), réessaie après '+new Date(GBLOC).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
 const duTour=(l,k)=>{let t=0;try{t=+localStorage.getItem(k)||0;localStorage.setItem(k,t+1)}catch(e){}return[l[(2*t)%l.length],l[(2*t+1)%l.length]]};
-async function groqQ(q,raw){if(Date.now()<GBLOC)throw new Error(quotaMsg());const key=sc().gkey;let model=GMODEL(),light=false,w=0,n413=0;
-for(let t=0;t<6;t++){const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,temperature:.3,max_completion_tokens:light?1400:2048,reasoning_effort:'low',tool_choice:'required',tools:[{type:'browser_search'}],messages:[{role:'user',content:(raw?q:PG(q))+(light?LIGHT:'')}]})});
+async function groqQ(q,raw){if(Date.now()<GBLOC)throw new Error(quotaMsg());const key=sc().gkey;let model=GMODEL(),light=false,w=0,n413=0,n400=0;
+for(let t=0;t<8;t++){const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({model,temperature:.3,max_completion_tokens:light?1400:2048,reasoning_effort:'low',tool_choice:'required',tools:[{type:'browser_search'}],messages:[{role:'user',content:(raw?q:PG(q))+(light?LIGHT:'')}]})});
 if(r.status===413){if(++n413<3){light=true;if(n413===2)model=GM_ALT;await new Promise(z=>setTimeout(z,1200));continue}throw new Error('Groq : requête trop volumineuse (413)')}
 if(r.status===429||r.status>=500){let d=+r.headers.get('retry-after')||0,msg='';try{msg=String(((await r.json()).error||{}).message||'')}catch{}
 if(!d){const mm=msg.match(/try again in\s*(?:(\d+)h)?\s*(?:(\d+)m(?!s))?\s*(?:([\d.]+)s)?/i);if(mm)d=Math.ceil(3600*(+mm[1]||0)+60*(+mm[2]||0)+(+mm[3]||0))}
 if(r.status===429&&(d>90||/per day|\((TPD|RPD)\)/i.test(msg))){GBLOC=Date.now()+(d||3600)*1000;throw new Error(quotaMsg())}
 if(++w<=4){await attente(Math.min(90,d||15*w),'Recherche Groq · limite atteinte, pause · essai '+(w+1)+'/5 :');continue}
 throw new Error(r.status===429?'Groq : quota atteint (429), réessaie dans quelques minutes':'Groq indisponible ('+r.status+')')}
+if(r.status===400){let er={};try{er=(await r.clone().json()).error||{}}catch{}if(/tool_use_failed|did not call a tool|failed to call|output_parse_failed/i.test(er.code+' '+er.message)){if(++n400<3){if(n400===2){model=GM_ALT;light=true}await new Promise(z=>setTimeout(z,1500));continue}throw new Error('Groq : la recherche web n’a pas abouti après 3 essais')}}
 if(!r.ok){let det='';try{det=String(((await r.json()).error||{}).message||'').slice(0,170)}catch{}throw new Error('Groq HTTP '+r.status+' · modèle « '+model+' »'+(det?' : '+det:'')+(r.status===401?' (clé refusée)':r.status===404||r.status===400?' (modèle refusé par Groq : l’appli doit être mise à jour)':''))}
 const txt=String(gp(await r.json(),'choices.0.message.content')||'').replace(/```json/gi,'').replace(/```/g,'');const m=txt.match(/\[[\s\S]*\]/);if(!m)return[];try{const a=JSON.parse(m[0]);return Array.isArray(a)?a:[]}catch{return[]}}
 throw new Error('Groq : quota atteint (429)')}
@@ -864,14 +865,14 @@ $('#scanNow').onclick=()=>scan(true);
 function tourNoms(){return{scanNow:'Scanner maintenant',empGo:'Chercher des emplois'}}
 function tourLu(){try{const v=JSON.parse(localStorage.getItem('ibode_scan_tour')||'{}');const f=v.d===today()?v.f.filter(k=>tourNoms()[k]):[];return f.length<Object.keys(tourNoms()).length?f:[]}catch(e){return[]}}
 /* tour complet : « ✅ fait » affiché 6 s sur tous, puis retour à « pas fait » pour rescanner */
-function tourAfficher(){const f=tourLu(),tout=Date.now()<(window.tourFin||0);Object.keys(tourNoms()).forEach(k=>{const b=document.getElementById(k);if(b){b.classList.toggle('scan-fait',tout||f.includes(k));b.classList.toggle('scan-verrou',!tout&&f.includes(k))}})}
-function tourValider(k){let f=tourLu();if(!f.includes(k))f.push(k);if(RL[k])RL[k].due=0;if(window.tourChaine)window.tourChaine.suivant=true;if(f.length>=Object.keys(tourNoms()).length){f=[];window.tourChaine=null;window.tourFin=Date.now()+6000;setTimeout(tourAfficher,6100);setTimeout(()=>flash('✅ Tous les scans sont faits : nouveau tour.'),300)}try{localStorage.setItem('ibode_scan_tour',JSON.stringify({d:today(),f}))}catch(e){}tourAfficher()}
+function tourAfficher(){const f=tourLu(),tout=Date.now()<(window.tourFin||0);Object.keys(tourNoms()).forEach(k=>{const b=document.getElementById(k);if(b){b.classList.toggle('scan-fait',tout||f.includes(k));b.classList.toggle('scan-verrou',!tout&&f.includes(k));b.classList.toggle('scan-attente',!tout&&!f.includes(k)&&!!(RL[k]&&RL[k].due))}})}
+function tourValider(k){let f=tourLu();if(!f.includes(k))f.push(k);if(RL[k]){RL[k].due=0;RL[k].n=0}if(window.tourChaine){window.tourChaine.suivant=true;window.tourChaine.apres=Date.now()+60000;setTimeout(()=>{if(window.tourChaine)flash('▶️ Scan suivant dans 1 min (limite Groq).')},300)}if(f.length>=Object.keys(tourNoms()).length){f=[];window.tourChaine=null;window.tourFin=Date.now()+6000;setTimeout(tourAfficher,6100);setTimeout(()=>flash('✅ Tous les scans sont faits : nouveau tour.'),300)}try{localStorage.setItem('ibode_scan_tour',JSON.stringify({d:today(),f}))}catch(e){}tourAfficher()}
 /* Enchaînement : après un clic, le scan suivant part seul dès que le précédent est « fait » */
 document.addEventListener('click',e=>{if(e.isTrusted&&e.target.closest('#scanNow,#scanSave,#empGo'))window.tourChaine={suivant:false}},true);
-setInterval(()=>{const c=window.tourChaine;if(!c||!c.suivant||document.hidden||SCANBUSY||Object.values(RL).some(r=>r.due))return;const f=tourLu(),k=Object.keys(tourNoms()).find(x=>!f.includes(x));if(!k)return;const b=document.getElementById(k);if(!b||b.disabled)return;c.suivant=false;flash('▶️ Scan suivant lancé automatiquement.');b.click()},3000);
+setInterval(()=>{const c=window.tourChaine;if(!c||!c.suivant||Date.now()<c.apres||document.hidden||SCANBUSY||Object.values(RL).some(r=>r.due))return;const f=tourLu(),k=Object.keys(tourNoms()).find(x=>!f.includes(x));if(!k)return;const b=document.getElementById(k);if(!b||b.disabled)return;c.suivant=false;flash('▶️ Scan suivant lancé automatiquement.');b.click()},3000);
 /* Scan manuel incomplet (quota Groq) : relancé tout seul, 2 fois au plus, à 2 min d’écart, tant que l’appli est ouverte */
 const RL={};
-function relancer(k){const r=RL[k]||(RL[k]={n:0});if(r.n>=2)return;r.n++;r.due=Date.now()+120000;setTimeout(()=>flash('⏳ Scan incomplet : relance automatique dans 2 min.'),1500)}
+function relancer(k){const r=RL[k]||(RL[k]={n:0});if(r.n>=8)return;r.n++;r.due=Math.max(Date.now()+120000,GBLOC+5000);tourAfficher();setTimeout(()=>flash('⏳ '+(k==='empGo'?'Recherche emplois':'Scan')+' non abouti (quota ou réseau) : nouvel essai à '+new Date(r.due).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})+'.'),1500)}
 setInterval(()=>{tourAfficher();for(const k in RL){const r=RL[k];if(r.due&&Date.now()>=r.due&&!SCANBUSY&&document.visibilityState!=='hidden'){r.due=0;k==='scanNow'?scan(true):scanEmp()}}},15000);
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#scanNow,#empGo'),f=tourLu();if(b&&f.includes(b.id)){e.preventDefault();e.stopImmediatePropagation();flash('🔒 Déjà fait. Lancez d’abord « '+Object.entries(tourNoms()).filter(([k])=>!f.includes(k)).map(x=>x[1]).join(' » et « ')+' ».')}},true);
 tourAfficher();
