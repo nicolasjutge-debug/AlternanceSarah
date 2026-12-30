@@ -100,6 +100,14 @@ footer{padding:24px 0 32px;color:var(--dim);font-size:13px}
 input[type=date]{-webkit-appearance:none;appearance:none;display:block;box-sizing:border-box;min-width:0;max-width:100%;min-height:40px}
 .scan-verrou{opacity:.45;filter:grayscale(1);pointer-events:none}.dl{display:block}.scan-fait::after{content:" ✅ fait"}.scan-attente::after{content:" ⏳ en attente"}
 </style>
+<script>(function(){const F=window.fetch.bind(window);let n=0,wl=null,fin=0,cache=0;const C=new Set();
+document.addEventListener('visibilitychange',()=>{if(document.hidden){cache=Date.now();return}const d=cache;if(d&&Date.now()-d>15000)setTimeout(()=>C.forEach(c=>{if(c.t0<d)c.abort()}),8000)});
+const veille=async()=>{const on=n>0||Date.now()<fin||!!(window.scanEnCours&&window.scanEnCours());try{if(on&&!wl&&navigator.wakeLock&&!document.hidden){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}else if(!on&&wl){await wl.release();wl=null}}catch(e){}};
+window.fetch=function(u,o){if(!String(u).includes('api.groq.com'))return F(u,o);n++;veille();const c=new AbortController(),t=setTimeout(()=>c.abort(),90000);c.t0=Date.now();C.add(c);if(o&&o.signal)o.signal.addEventListener('abort',()=>c.abort());
+return F(u,{...o,signal:c.signal}).catch(e=>{if(e.name==='AbortError')throw new TypeError('Load failed');throw e}).finally(()=>{clearTimeout(t);C.delete(c);n--;fin=Date.now()+20000})};
+const B={scanNow:'scanNow',empGo:'empGo',targeted:'scanNowBtn',wide:'scanWideBtn',ent:'scanEmployersBtn'};
+setInterval(()=>{veille();for(const k in B){const b=document.getElementById(B[k]);let t=0;try{t=+localStorage.getItem('hr_'+k)||0}catch(e){}if(b&&t)b.dataset.h='Réussi le '+new Date(t).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}},2000)})();</script>
+<style>button[data-h]:not(.scan-fait)::after{content:attr(data-h);display:block;font-size:11px;font-weight:400}button[data-h].scan-fait::after{content:" ✅ fait\A " attr(data-h);white-space:pre-line}</style>
 </head>
 <body>
 <header><div class="w">
@@ -776,9 +784,9 @@ async function mailSuivi(info){MAILERR='';if(!sc().gkey)return'Renseigne d’abo
 async function needMail(x){let m=okMail(x.email)||okMail(x.c);if(m)return m;flash('Recherche de l’adresse e-mail…');let err='';m=await findMail(x).catch(e=>{err=e.message;return''});if(!m)m=okMail(prompt((err?err+'.':'Aucune adresse publiée trouvée.')+' Saisis l’e-mail de recrutement (obligatoire) :'));if(!m)flash('Piste non ajoutée : adresse e-mail obligatoire.');return m}
 const pertinent=x=>{const s=[x.title,x.company,x.url].join(' ');return /ibode|bloc op/i.test(s)&&/apprenti|alternan|cfa|ecole|école|institut|formation/i.test(s)};
 async function scanGroq(){const out=[],errs=[],per=[],rej=[];let ok=0,stop=false,nohttps=0;
-const QT=duTour(QG,'tourQG');GQN=QT.length;
+const QT=(window.scanForce&&reste('ibode_scan_reste'))||duTour(QG,'tourQG'),faits=new Set(),garder=()=>{if(window.scanForce)try{localStorage.setItem('ibode_scan_reste',JSON.stringify({d:today(),q:QT.filter((q,k)=>!faits.has(k))}))}catch(e){}};garder();GQN=QT.length;
 for(let i=0;i<QT.length&&!stop;i++){GQI=i+1;$('#scanInfo').textContent='Recherche web (Groq) '+(i+1)+'/'+QT.length+'…';
-try{const a=await groqQ(QT[i]);out.push(...a);per.push(a.length);ok++}catch(e){per.push('✗');const m=NETERR(e.message)?'Groq : appel bloqué par le navigateur, ou réseau coupé':e.message;errs.push(m);if(/HTTP (400|401|403|404)|quota atteint|bloqué/.test(m))stop=true}}
+try{const a=await groqQ(QT[i]);out.push(...a);per.push(a.length);ok++;faits.add(i);garder()}catch(e){per.push('✗');const m=NETERR(e.message)?'Groq : appel bloqué par le navigateur, ou réseau coupé':e.message;errs.push(m);if(/HTTP (400|401|403|404)|quota atteint|bloqué/.test(m))stop=true}}
 if(ok>0&&ok<QT.length)errs.push('Recherche web : '+ok+'/'+QT.length+' requêtes abouties');
 const vus=new Set(),jobs=[];
 for(const x of out){const u=String(x&&x.url||''),url=/^https:\/\//i.test(u)?u:'';if(!url||!x.title){nohttps++;continue}
@@ -794,7 +802,7 @@ let SCANBUSY=false;
 async function scan(force){if(SCANBUSY){if(force===true)flash('Un scan est déjà en cours : attends la fin.');return}
 SCANBUSY=true;const bt=['#scanSave','#scanNow','#scanZone','#empGo'].map(x=>$(x));bt.forEach(b=>{b.disabled=true});
 try{await scanRun(force)}finally{SCANBUSY=false;bt.forEach(b=>{b.disabled=false})}}
-async function scanRun(force){if(force===true&&SY.k&&SY.b)await Promise.race([syncNow(true),new Promise(r=>setTimeout(r,8000))]);
+async function scanRun(force){window.scanForce=force===true;if(force===true&&SY.k&&SY.b)await Promise.race([syncNow(true),new Promise(r=>setTimeout(r,8000))]);
 $('#scanUrl').value=sc().url||'';delete sc().key;$('#groqKey').value=sc().gkey||'';$('#groqSt').textContent=sc().gkey?'✓ enregistrée sur cet appareil':'à remplir';delete sc().gmodel;
 const live=!!sc().gkey;
 if(force!==true&&sc().cache&&sc().last&&Date.now()-sc().last<DAY){D=sc().cache;try{const f=await scanFile(sc().url||'offres.json');robot(f);const mg=mergeD([f,D]);D.jobs=mg.jobs;D.recruiters=mg.recruiters;save()}catch(e){}drawScan();return}
@@ -812,7 +820,7 @@ const old=sc().cache,t0=today(),cut=addD(t0,-21),fm=new Map(((old&&old.jobs)||[]
 if(old&&old.by)parts.push({jobs:(old.jobs||[]).filter(x=>(x.found||t0)>=cut),recruiters:old.recruiters||[]});
 const mg=mergeD(parts);mg.jobs.forEach(x=>{x.found=x.found||fm.get(x.id)||t0});
 await fillMails(mg.jobs,'#scanInfo');
-D={scanned_at:by.length?new Date().toISOString():(base&&base.scanned_at)||new Date().toISOString(),by:by.length?'cette appli ('+by.join(' + ')+')':(base&&base.by)||'',zone:zoneOf(),jobs:mg.jobs,recruiters:mg.recruiters,errors:[...errs,...((base&&base.errors)||[])],diag:[...diag,'Total affiché : '+mg.jobs.length+' offre(s), '+mg.recruiters.length+' recruteur(s).'],embedded:!by.length&&!!(base&&base.embedded)};
+D={scanned_at:by.length?new Date().toISOString():(base&&base.scanned_at)||new Date().toISOString(),by:by.length?'cette appli ('+by.join(' + ')+')':(base&&base.by)||'',zone:zoneOf(),jobs:mg.jobs,recruiters:mg.recruiters,errors:[...errs,...((base&&base.errors)||[]).map(e=>'🤖 Robot : '+e)],diag:[...diag,'Total affiché : '+mg.jobs.length+' offre(s), '+mg.recruiters.length+' recruteur(s).'],embedded:!by.length&&!!(base&&base.embedded)};
 if(force===true&&GS&&GS.total){if(GS.ok===GS.total)tourValider('scanNow');else relancer('scanNow')}
 done(by.length>0);}
 const QE=[
@@ -836,9 +844,10 @@ if(!sc().gkey){$('#empInfo').textContent='Renseigne d’abord la clé Groq (ongl
 if(SCANBUSY){flash('Un scan est déjà en cours : attends la fin.');return}
 SCANBUSY=true;GQT='#empInfo';GQN=QE.length;const bt=['#empGo','#scanSave','#scanNow','#scanZone'].map(x=>$(x));bt.forEach(b=>{b.disabled=true});
 const out=[],errs=[];let ok=0,stop=false;
-const QU=duTour(QE,'tourQE');GQN=QU.length;
+let QR=[];try{const v=JSON.parse(localStorage.getItem('ibode_emp_reste')||'{}');if(v.d===today())QR=v.q||[]}catch(e){}
+const QU=QR.length?QR:duTour(QE,'tourQE'),faits=new Set(),garder=()=>{try{localStorage.setItem('ibode_emp_reste',JSON.stringify({d:today(),q:QU.filter((q,k)=>!faits.has(k))}))}catch(e){}};garder();GQN=QU.length;
 try{for(let i=0;i<QU.length&&!stop;i++){GQI=i+1;$('#empInfo').textContent='Recherche emploi (Groq) '+(i+1)+'/'+QU.length+'…';
-try{out.push(...await groqQ(QU[i],false,true));ok++}catch(e){const m=NETERR(e.message)?'appel bloqué par le navigateur, ou réseau coupé':e.message;errs.push(m);if(/HTTP (400|401|403|404)|quota atteint|bloqué/.test(m))stop=true}}
+try{out.push(...await groqQ(QU[i],false,true));ok++;faits.add(i);garder()}catch(e){const m=NETERR(e.message)?'appel bloqué par le navigateur, ou réseau coupé':e.message;errs.push(m);if(/HTTP (400|401|403|404)|quota atteint|bloqué/.test(m))stop=true}}
 const t0=today(),old=((sc().emp&&sc().emp.list)||[]).filter(x=>(x.found||t0)>=addD(t0,-45)),oldIds=new Set(old.map(x=>x.id)),seen=new Set(),list=[];let rej=0,nw=0;
 const add=x=>{const k=normK(x.title+' '+x.company);if(seen.has(x.id)||seen.has(k))return false;seen.add(x.id);seen.add(k);list.push(x);return true};
 for(const x of out){const u=String(x&&x.url||''),url=/^https:\/\//i.test(u)?u:'';if(!url||!x.title)continue;
@@ -848,12 +857,18 @@ old.forEach(add);
 await fillMails(list,'#empInfo');
 if(ok>0||list.length){sc().emp={at:Date.now(),list};save()}
 drawEmp();
-if(ok)tourValider('empGo');else relancer('empGo');
+if(faits.size===QU.length)tourValider('empGo');else relancer('empGo');
 const avecMail=list.filter(x=>x.email).length,errMail=MAILERR;
 $('#empInfo').textContent=avecMail+'/'+list.length+' offre(s) avec e-mail'+(errMail?' ⚠ '+errMail:'')+' · '+(ok?ok+'/'+QU.length+' recherches abouties · ':'')+nw+' nouvelle(s) offre(s) retenue(s)'+(rej?', '+rej+' écartée(s) (hors Rennes ou hors sujet)':'')+(errs.length?' ⚠ '+[...new Set(errs)].join(' · '):'')+'.'}
 finally{SCANBUSY=false;GQT='#scanInfo';GQN=QG.length;bt.forEach(b=>{b.disabled=false})}}
 async function empLoad(){try{let f=null,g=null;try{f=await scanFile('emplois.json')}catch(e){}try{g=JSON.parse(document.getElementById('emploisEmbed').textContent)}catch(e){}const jobs=[].concat((f&&f.jobs)||[],(g&&g.jobs)||[]).map(x=>x&&!x.pinned?{...x,robot:true}:x);$('#empRobot').textContent=f&&f.scanned_at?'🤖 Dernier scan automatique : '+quand(f.scanned_at):'🤖 Aucun résultat du scan automatique pour l’instant.';if(!jobs.length)return;const at=Date.parse((f&&f.scanned_at)||(g&&g.scanned_at))||Date.now(),t0=today(),e=sc().emp||(sc().emp={at:0,list:[]}),hid=sc().hide||[];e.list=(e.list||[]).filter(x=>(x.found||t0)>=addD(t0,-45));const have=new Set(e.list.flatMap(x=>[x.id,normK(x.title+' '+x.company)]));(e.list||[]).forEach(y=>{if(jobs.some(j=>j&&j.id===y.id&&j.robot))y.robot=true});let n=0;jobs.forEach(x=>{const k=x&&normK(x.title+' '+x.company);if(!x||!x.id||have.has(x.id)||have.has(k)||hid.includes(x.id))return;e.list.push(x);have.add(x.id);have.add(k);n++});if(n){e.at=at;save()}drawEmp()}catch(e){}}
 $('#empGo').onclick=scanEmp;
+let repAt=0,repN=0;
+const reste=k=>{try{const v=JSON.parse(localStorage.getItem(k)||'{}');return v.d===today()&&v.q&&v.q.length?v.q:null}catch(e){return null}};
+const reprendre=()=>{if(document.hidden||navigator.webdriver||SCANBUSY||Date.now()<GBLOC||!sc().gkey||repN>=6||Date.now()-repAt<60000)return;const f=tourLu(),
+k=reste('ibode_scan_reste')&&!f.includes('scanNow')?'scanNow':reste('ibode_emp_reste')&&!f.includes('empGo')?'empGo':null;if(!k)return;repAt=Date.now();repN++;flash('▶️ Reprise du scan interrompu.');k==='scanNow'?scan(true):scanEmp()};
+document.addEventListener('visibilitychange',()=>setTimeout(reprendre,3000));setTimeout(reprendre,6000);setInterval(reprendre,15000);
+window.scanEnCours=()=>SCANBUSY;
 document.querySelectorAll('.tout').forEach(c=>c.onchange=()=>{TOUT=c.checked;document.querySelectorAll('.tout').forEach(o=>o.checked=TOUT);drawScan();drawEmp()});
 $('#empSeen').onclick=()=>{((sc().emp&&sc().emp.list)||[]).forEach(x=>{if(!sc().seen.includes(x.id))sc().seen.push(x.id)});save();drawEmp()};
 const SD=d=>G('site:'+d+' aide-soignant étudiant infirmier Rennes'),SN=n=>G('"'+n+'" recrutement aide-soignant Rennes');
@@ -870,7 +885,7 @@ function tourNoms(){return{scanNow:'Scanner maintenant',empGo:'Chercher des empl
 function tourLu(){try{const v=JSON.parse(localStorage.getItem('ibode_scan_tour')||'{}');const f=v.d===today()?v.f.filter(k=>tourNoms()[k]):[];return f.length<Object.keys(tourNoms()).length?f:[]}catch(e){return[]}}
 /* tour complet : « ✅ fait » affiché 6 s sur tous, puis retour à « pas fait » pour rescanner */
 function tourAfficher(){const f=tourLu(),tout=Date.now()<(window.tourFin||0);Object.keys(tourNoms()).forEach(k=>{const b=document.getElementById(k);if(b){b.classList.toggle('scan-fait',tout||f.includes(k));b.classList.toggle('scan-verrou',!tout&&f.includes(k));b.classList.toggle('scan-attente',!tout&&!f.includes(k)&&!!(RL[k]&&RL[k].due))}})}
-function tourValider(k){let f=tourLu();if(!f.includes(k))f.push(k);if(RL[k]){RL[k].due=0;RL[k].n=0}if(window.tourChaine){window.tourChaine.suivant=true;window.tourChaine.apres=Date.now()+60000;setTimeout(()=>{if(window.tourChaine)flash('▶️ Scan suivant dans 1 min (limite Groq).')},300)}if(f.length>=Object.keys(tourNoms()).length){f=[];window.tourChaine=null;window.tourFin=Date.now()+6000;setTimeout(tourAfficher,6100);setTimeout(()=>flash('✅ Tous les scans sont faits : nouveau tour.'),300)}try{localStorage.setItem('ibode_scan_tour',JSON.stringify({d:today(),f}))}catch(e){}tourAfficher()}
+function tourValider(k){try{localStorage.setItem('hr_'+k,Date.now())}catch(e){}let f=tourLu();if(!f.includes(k))f.push(k);if(RL[k]){RL[k].due=0;RL[k].n=0}if(window.tourChaine){window.tourChaine.suivant=true;window.tourChaine.apres=Date.now()+60000;setTimeout(()=>{if(window.tourChaine)flash('▶️ Scan suivant dans 1 min (limite Groq).')},300)}if(f.length>=Object.keys(tourNoms()).length){f=[];window.tourChaine=null;window.tourFin=Date.now()+6000;setTimeout(tourAfficher,6100);setTimeout(()=>flash('✅ Tous les scans sont faits : nouveau tour.'),300)}try{localStorage.setItem('ibode_scan_tour',JSON.stringify({d:today(),f}))}catch(e){}tourAfficher()}
 /* Enchaînement : après un clic, le scan suivant part seul dès que le précédent est « fait » */
 document.addEventListener('click',e=>{if(e.isTrusted&&e.target.closest('#scanNow,#scanSave,#empGo'))window.tourChaine={suivant:false}},true);
 setInterval(()=>{const c=window.tourChaine;if(!c||!c.suivant||Date.now()<c.apres||document.hidden||SCANBUSY||Object.values(RL).some(r=>r.due))return;const f=tourLu(),k=Object.keys(tourNoms()).find(x=>!f.includes(x));if(!k)return;const b=document.getElementById(k);if(!b||b.disabled)return;c.suivant=false;flash('▶️ Scan suivant lancé automatiquement.');b.click()},3000);
