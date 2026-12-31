@@ -1,5 +1,5 @@
 {
- "scanned_at": "2026-12-29T04:04:02.368Z",
+ "scanned_at": "2026-12-31T02:00:14.647Z",
  "by": "scan automatique quotidien",
  "zone": "fr",
  "jobs": [
@@ -13,7 +13,8 @@
    "published": "",
    "start": "",
    "source": "JobLeads / Indeed · date de publication non indiquée",
-   "pinned": true
+   "pinned": true,
+   "essai": "2026-12-31"
   },
   {
    "id": "cl-hfb-4399621",
@@ -25,7 +26,23 @@
    "published": "2026-07-18",
    "start": "",
    "source": "Staffsanté · offre de juillet 2026, peut être expirée",
-   "pinned": true
+   "pinned": true,
+   "email": "hfb-ru@cognacq-jay.fr",
+   "emailUrl": "https://www.cognacq-jay-sante.fr/hopital-franco-britannique",
+   "essai": "2026-12-31"
+  },
+  {
+   "id": "gq-c451ccdd10",
+   "kind": "offre",
+   "title": "Infirmier bloc opératoire en apprentissage",
+   "email": "",
+   "company": "Écoles du CHRU de Tours",
+   "city": "Tours",
+   "url": "https://www.chu-tours.fr/ecoles-du-chru-de-tours/infirmier-bloc-operatoire-en-apprentissage/",
+   "published": "2026-02-04",
+   "start": "",
+   "source": "chu-tours.fr",
+   "found": "2026-12-31"
   },
   {
    "id": "gq-dc9004fae9",
@@ -174,7 +191,7 @@
   }
  },
  "errors": [
-  "Groq : quota atteint (429)",
-  "Recherche web : 0/2 requêtes abouties"
+  "Groq : quota atteint (429) après 4 essais",
+  "Recherche web : 1/2 requêtes abouties"
  ]
 }
