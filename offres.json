@@ -42,7 +42,8 @@
    "published": "2026-02-04",
    "start": "",
    "source": "chu-tours.fr",
-   "found": "2026-12-31"
+   "found": "2026-12-31",
+   "essai": "2027-01-01"
   },
   {
    "id": "gq-dc9004fae9",
@@ -55,7 +56,8 @@
    "published": "2026-10-21",
    "start": "",
    "source": "QuiRecrute",
-   "found": "2026-12-29"
+   "found": "2026-12-29",
+   "essai": "2027-01-01"
   },
   {
    "id": "gq-99799e69d8",
@@ -192,6 +194,6 @@
  },
  "errors": [
   "Groq : quota atteint (429) après 4 essais",
-  "Recherche web : 1/2 requêtes abouties"
+  "Recherche web : 0/2 requêtes abouties"
  ]
 }
