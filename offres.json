@@ -1,5 +1,5 @@
 {
- "scanned_at": "2026-12-31T02:00:14.647Z",
+ "scanned_at": "2027-01-02T02:16:17.358Z",
  "by": "scan automatique quotidien",
  "zone": "fr",
  "jobs": [
@@ -30,6 +30,19 @@
    "email": "hfb-ru@cognacq-jay.fr",
    "emailUrl": "https://www.cognacq-jay-sante.fr/hopital-franco-britannique",
    "essai": "2026-12-31"
+  },
+  {
+   "id": "gq-a2a5f711ed",
+   "kind": "offre",
+   "title": "Infirmier / Infirmière de bloc opératoire (IBODE) – ASSOCIATION AGIR POUR MIEUX VIVRE",
+   "email": "",
+   "company": "Association Agir pour Mieux Vivre",
+   "city": "Cahors",
+   "url": "https://labonnealternance.apprentissage.beta.gouv.fr/recherche?display=list&job_name=Infirmier+%2F+Infirmi%C3%A8re+de+bloc+op%C3%A9ratoire+%28IBODE%29&romes=J1504",
+   "published": "",
+   "start": "",
+   "source": "LaBonneAlternance",
+   "found": "2027-01-02"
   },
   {
    "id": "gq-c451ccdd10",
@@ -63,14 +76,16 @@
    "id": "gq-99799e69d8",
    "kind": "offre",
    "title": "Alternant Infirmier de Bloc Opératoire (IBO/IBODE) 24 mois - Al... H/F",
-   "email": "",
+   "email": "hfb-ru@cognacq-jay.fr",
    "company": "Hôpital Franco-Britannique",
    "city": "Levallois-Perret",
    "url": "https://www.staffsante.fr/offres-emploi-de-ibode/4399621-hopital-franco-britannique-alternant-infirmier-de-bloc-operatoire-ibo-ibode-24-mois-al-h-f-hauts-de-seine",
    "published": "2026-08-07",
    "start": "",
    "source": "staffsante.fr",
-   "found": "2026-12-29"
+   "found": "2026-12-29",
+   "emailUrl": "https://www.cognacq-jay-sante.fr/hopital-franco-britannique",
+   "essai": "2027-01-02"
   },
   {
    "id": "gq-60a349825a",
@@ -192,8 +207,5 @@
    "essai": "2026-12-30"
   }
  },
- "errors": [
-  "Groq : quota atteint (429) après 4 essais",
-  "Recherche web : 0/2 requêtes abouties"
- ]
+ "errors": []
 }

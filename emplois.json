@@ -1,5 +1,5 @@
 {
- "scanned_at": "2027-01-01T02:13:04.193Z",
+ "scanned_at": "2027-01-02T02:16:17.361Z",
  "by": "scan automatique quotidien",
  "jobs": [
   {
@@ -17,5 +17,8 @@
    "essai": "2026-12-30"
   }
  ],
- "errors": []
+ "errors": [
+  "Groq : quota atteint (429) après 4 essais",
+  "Emploi 3e année : 0/2 requêtes abouties"
+ ]
 }
